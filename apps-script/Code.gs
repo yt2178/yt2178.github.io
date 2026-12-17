@@ -59,7 +59,7 @@ function doPost(e) {
         result = getSearchConsoleStats_();
         break;
       case 'saveAnalyticsKeys':
-        authorize_(data, 'main');
+        authorize_(data, 'main_only');
         result = saveAnalyticsKeys_(data);
         break;
       case 'mainAdminLogin':
