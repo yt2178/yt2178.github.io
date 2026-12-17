@@ -337,27 +337,6 @@ export async function loadBingStats(forceRefresh = false) {
         return;
     }
 
-    if (!forceRefresh && !hasCachedGoogleToken()) {
-        clicksEl.textContent = '-';
-        impressionsEl.textContent = '-';
-        if (ctrEl) ctrEl.textContent = '-';
-        if (positionEl) positionEl.textContent = '-';
-        if (statusNoteEl) statusNoteEl.textContent = 'דורש התחברות לגוגל';
-        if (pagesListEl) {
-            pagesListEl.innerHTML = `
-                <li style="padding:10px 0; text-align:center;">
-                    <p style="color:#64748b; font-size:0.88rem; margin:0 0 10px;">
-                        לצפייה בנתוני Google Search Console יש לאשר התחברות חד־פעמית לחשבון גוגל המנהל את האתר.
-                    </p>
-                    <button type="button" id="gsc-connect-btn" class="premium-btn small" style="background-color:#2980b9;">
-                        <i class="fab fa-google"></i> התחבר ל-Search Console
-                    </button>
-                </li>`;
-            document.getElementById('gsc-connect-btn')?.addEventListener('click', () => loadSearchConsoleStats(true));
-        }
-        return;
-    }
-
     clicksEl.textContent = 'טוען...';
     impressionsEl.textContent = 'טוען...';
     if (queriesListEl) queriesListEl.innerHTML = '<li class="analytics-loading-item">טוען נתונים מ-Bing...</li>';
