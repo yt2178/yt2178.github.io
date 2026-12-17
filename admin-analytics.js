@@ -430,14 +430,6 @@ function renderGscData(data, previousData = gscPreviousDataCache) {
 
     if (clicksEl) clicksEl.textContent = totalClicks.toLocaleString();
     if (impressionsEl) impressionsEl.textContent = totalImpressions.toLocaleString();
-
-    const snap = readSnapshot();
-    analyticsState.bingConnected = true;
-    applyTrendToEls('bing-clicks-trend', null, totalClicks, snap.bingClicks);
-    applyTrendToEls('bing-impressions-trend', null, totalImpressions, snap.bingImpressions);
-    saveSnapshotMetric('bingClicks', totalClicks);
-    saveSnapshotMetric('bingImpressions', totalImpressions);
-    updateOverviewSummary();
     if (ctrEl) ctrEl.textContent = avgCtr;
     if (positionEl) positionEl.textContent = avgPos;
 
