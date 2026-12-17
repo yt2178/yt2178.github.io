@@ -251,6 +251,8 @@ function getSearchConsoleStats_() {
   const today = new Date();
   const end = new Date(today.getTime() - 2 * 86400000);
   const start = new Date(end.getTime() - 28 * 86400000);
+  const prevEnd = new Date(start.getTime() - 86400000);
+  const prevStart = new Date(prevEnd.getTime() - 28 * 86400000);
   const fmt = function(d) { return d.toISOString().split('T')[0]; };
   const candidates = [
     'https://yt2178.github.io/',
@@ -275,7 +277,30 @@ function getSearchConsoleStats_() {
       muteHttpExceptions: true
     });
     if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
-      return { success: true, site: site, data: JSON.parse(res.getContentText() || '{}') };
+      let previousData = null;
+      try {
+        const prevRes = UrlFetchApp.fetch(queryUrl, {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { Authorization: 'Bearer ' + token },
+          payload: JSON.stringify({
+            startDate: fmt(prevStart),
+            endDate: fmt(prevEnd),
+            dimensions: ['page'],
+            rowLimit: 5
+          }),
+          muteHttpExceptions: true
+        });
+        if (prevRes.getResponseCode() >= 200 && prevRes.getResponseCode() < 300) {
+          previousData = JSON.parse(prevRes.getContentText() || '{}');
+        }
+      } catch (e) {}
+      return {
+        success: true,
+        site: site,
+        data: JSON.parse(res.getContentText() || '{}'),
+        previousData: previousData
+      };
     }
     lastErr = 'HTTP ' + res.getResponseCode() + ': ' + res.getContentText();
   }

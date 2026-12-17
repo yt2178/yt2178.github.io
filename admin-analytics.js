@@ -11,7 +11,106 @@ import { APPS_SCRIPT_URL, getAppsScriptAuth, googleLogin, hasCachedGoogleToken, 
 // Cache נתונים
 let oneSignalDataCache = null;
 let gscDataCache = null;
+let gscPreviousDataCache = null;
 let bingDataCache = null;
+
+const ANALYTICS_SNAPSHOT_KEY = 'bh_analytics_snapshot_v1';
+const analyticsState = {
+    osConnected: false,
+    gscConnected: false,
+    bingConnected: false,
+    osSubs: null,
+    gscClicks: null,
+    gscImpressions: null
+};
+
+function readSnapshot() {
+    try {
+        return JSON.parse(localStorage.getItem(ANALYTICS_SNAPSHOT_KEY) || '{}');
+    } catch {
+        return {};
+    }
+}
+
+function saveSnapshotMetric(key, val) {
+    if (typeof val !== 'number' || Number.isNaN(val)) return;
+    try {
+        const snap = readSnapshot();
+        snap[key] = val;
+        snap.updatedAt = new Date().toISOString();
+        localStorage.setItem(ANALYTICS_SNAPSHOT_KEY, JSON.stringify(snap));
+    } catch { /* ignore */ }
+}
+
+function formatTrend(currentVal, prevVal) {
+    if (typeof currentVal !== 'number' || typeof prevVal !== 'number' || Number.isNaN(prevVal)) {
+        return { text: 'מדידה ראשונה', dir: 'flat' };
+    }
+    const diff = currentVal - prevVal;
+    if (diff === 0) {
+        return { text: `ללא שינוי (היה ${prevVal.toLocaleString()})`, dir: 'flat' };
+    }
+    const pct = prevVal > 0 ? Math.round((diff / prevVal) * 100) : 100;
+    const arrow = diff > 0 ? '▲' : '▼';
+    const sign = diff > 0 ? '+' : '';
+    return {
+        text: `${arrow} ${sign}${pct}% (היה ${prevVal.toLocaleString()})`,
+        dir: diff > 0 ? 'up' : 'down'
+    };
+}
+
+function applyTrendToEls(sublineId, pillId, currentVal, prevVal) {
+    const { text, dir } = formatTrend(currentVal, prevVal);
+    const subEl = sublineId ? document.getElementById(sublineId) : null;
+    if (subEl) {
+        subEl.textContent = text;
+        subEl.className = `trend-subline ${dir}`;
+    }
+    const pillEl = pillId ? document.getElementById(pillId) : null;
+    if (pillEl) {
+        pillEl.textContent = text;
+        pillEl.className = `trend-pill trend-${dir}`;
+    }
+}
+
+function updateOverviewSummary() {
+    const connected = [analyticsState.gscConnected, analyticsState.osConnected, analyticsState.bingConnected].filter(Boolean).length;
+    const countEl = document.getElementById('ov-connected-count');
+    const detailEl = document.getElementById('ov-connected-detail');
+    const badgeEl = document.getElementById('overview-health-badge');
+    const subtitleEl = document.getElementById('ov-summary-subtitle');
+    const updatedEl = document.getElementById('ov-last-updated');
+
+    if (countEl) countEl.textContent = `${connected} / 3`;
+    if (detailEl) {
+        const names = [];
+        if (analyticsState.gscConnected) names.push('Google');
+        if (analyticsState.osConnected) names.push('OneSignal');
+        if (analyticsState.bingConnected) names.push('Bing');
+        detailEl.textContent = names.length ? names.join(' • ') : 'ממתין לחיבור';
+        detailEl.className = `trend-pill ${connected > 0 ? 'trend-up' : 'trend-flat'}`;
+    }
+    if (badgeEl) {
+        if (connected === 3) {
+            badgeEl.textContent = 'מצוין — כל המערכות מחוברות ✓';
+            badgeEl.className = 'trend-pill trend-up';
+        } else if (connected >= 1) {
+            badgeEl.textContent = `פעיל (${connected} מתוך 3 מחוברים)`;
+            badgeEl.className = 'trend-pill trend-up';
+        } else {
+            badgeEl.textContent = 'דורש חיבור ראשוני';
+            badgeEl.className = 'trend-pill trend-flat';
+        }
+    }
+    if (subtitleEl) {
+        subtitleEl.textContent = analyticsState.gscConnected
+            ? `האתר צבר ${analyticsState.gscClicks?.toLocaleString() || 0} קליקים ו-${analyticsState.gscImpressions?.toLocaleString() || 0} חשיפות בגוגל ב-28 הימים האחרונים.`
+            : 'תמונת מצב מרוכזת של חשיפות האתר במנועי החיפוש ומנויי ההתראות.';
+    }
+    if (updatedEl) {
+        updatedEl.textContent = `עודכן: ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
+    }
+}
 
 /**
  * טעינת נתוני OneSignal
@@ -88,6 +187,8 @@ export async function loadOneSignalStats(forceRefresh = false) {
             });
         }
         if (statusNoteEl) statusNoteEl.textContent = 'לא מחובר';
+        analyticsState.osConnected = false;
+        updateOverviewSummary();
     }
 }
 
@@ -104,6 +205,21 @@ function renderOneSignalData(data) {
 
     if (subscribersCountEl) subscribersCountEl.textContent = typeof total === 'number' ? total.toLocaleString() : total;
     if (messagableCountEl) messagableCountEl.textContent = typeof messagable === 'number' ? messagable.toLocaleString() : messagable;
+
+    const snap = readSnapshot();
+    if (typeof total === 'number') {
+        analyticsState.osConnected = true;
+        analyticsState.osSubs = total;
+        const ovOsEl = document.getElementById('ov-os-subs');
+        if (ovOsEl) ovOsEl.textContent = total.toLocaleString();
+        applyTrendToEls('os-subscribers-trend', 'ov-os-subs-trend', total, snap.osSubs);
+        saveSnapshotMetric('osSubs', total);
+    }
+    if (typeof messagable === 'number') {
+        applyTrendToEls('os-messagable-trend', null, messagable, snap.osMessagable);
+        saveSnapshotMetric('osMessagable', messagable);
+    }
+    updateOverviewSummary();
 
     if (lastSentListEl) {
         lastSentListEl.innerHTML = '';
@@ -177,7 +293,8 @@ export async function loadSearchConsoleStats(forceRefresh = false) {
                     const scriptJson = await scriptRes.json();
                     if (scriptJson.success && scriptJson.data) {
                         gscDataCache = scriptJson.data;
-                        renderGscData(scriptJson.data);
+                        gscPreviousDataCache = scriptJson.previousData || null;
+                        renderGscData(scriptJson.data, gscPreviousDataCache);
                         if (statusNoteEl) statusNoteEl.textContent = '28 ימים אחרונים ✓';
                         return;
                     }
@@ -288,7 +405,7 @@ export async function loadSearchConsoleStats(forceRefresh = false) {
     }
 }
 
-function renderGscData(data) {
+function renderGscData(data, previousData = gscPreviousDataCache) {
     const clicksEl = document.getElementById('gsc-clicks-count');
     const impressionsEl = document.getElementById('gsc-impressions-count');
     const ctrEl = document.getElementById('gsc-ctr-val');
@@ -313,8 +430,37 @@ function renderGscData(data) {
 
     if (clicksEl) clicksEl.textContent = totalClicks.toLocaleString();
     if (impressionsEl) impressionsEl.textContent = totalImpressions.toLocaleString();
+
+    const snap = readSnapshot();
+    analyticsState.bingConnected = true;
+    applyTrendToEls('bing-clicks-trend', null, totalClicks, snap.bingClicks);
+    applyTrendToEls('bing-impressions-trend', null, totalImpressions, snap.bingImpressions);
+    saveSnapshotMetric('bingClicks', totalClicks);
+    saveSnapshotMetric('bingImpressions', totalImpressions);
+    updateOverviewSummary();
     if (ctrEl) ctrEl.textContent = avgCtr;
     if (positionEl) positionEl.textContent = avgPos;
+
+    // השוואה מול 28 הימים הקודמים (או מול המדידה השמורה הקודמת)
+    const snap = readSnapshot();
+    let prevClicks = snap.gscClicks;
+    let prevImpressions = snap.gscImpressions;
+    if (previousData && Array.isArray(previousData.rows)) {
+        prevClicks = previousData.rows.reduce((s, r) => s + (r.clicks || 0), 0);
+        prevImpressions = previousData.rows.reduce((s, r) => s + (r.impressions || 0), 0);
+    }
+    analyticsState.gscConnected = true;
+    analyticsState.gscClicks = totalClicks;
+    analyticsState.gscImpressions = totalImpressions;
+    const ovClicks = document.getElementById('ov-gsc-clicks');
+    const ovImp = document.getElementById('ov-gsc-impressions');
+    if (ovClicks) ovClicks.textContent = totalClicks.toLocaleString();
+    if (ovImp) ovImp.textContent = totalImpressions.toLocaleString();
+    applyTrendToEls('gsc-clicks-trend', 'ov-gsc-clicks-trend', totalClicks, prevClicks);
+    applyTrendToEls('gsc-impressions-trend', 'ov-gsc-impressions-trend', totalImpressions, prevImpressions);
+    saveSnapshotMetric('gscClicks', totalClicks);
+    saveSnapshotMetric('gscImpressions', totalImpressions);
+    updateOverviewSummary();
 
     if (pagesListEl) {
         pagesListEl.innerHTML = '';
@@ -443,6 +589,8 @@ export async function loadBingStats(forceRefresh = false) {
             });
         }
         if (statusNoteEl) statusNoteEl.textContent = localApiKey ? 'שגיאת מפתח/אתר' : 'דרוש מפתח';
+        analyticsState.bingConnected = false;
+        updateOverviewSummary();
     }
 }
 
@@ -463,6 +611,14 @@ function renderBingData(rows) {
 
     if (clicksEl) clicksEl.textContent = totalClicks.toLocaleString();
     if (impressionsEl) impressionsEl.textContent = totalImpressions.toLocaleString();
+
+    const snap = readSnapshot();
+    analyticsState.bingConnected = true;
+    applyTrendToEls('bing-clicks-trend', null, totalClicks, snap.bingClicks);
+    applyTrendToEls('bing-impressions-trend', null, totalImpressions, snap.bingImpressions);
+    saveSnapshotMetric('bingClicks', totalClicks);
+    saveSnapshotMetric('bingImpressions', totalImpressions);
+    updateOverviewSummary();
 
     if (queriesListEl) {
         queriesListEl.innerHTML = '';
