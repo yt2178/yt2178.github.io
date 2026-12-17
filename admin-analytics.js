@@ -6,7 +6,7 @@
  * 3. Bing Webmaster Tools API (באמצעות Apps Script / מפתח API מקומי)
  */
 
-import { APPS_SCRIPT_URL, getAppsScriptAuth, googleLogin, showStatus, hideStatus } from './admin-core.js';
+import { APPS_SCRIPT_URL, getAppsScriptAuth, googleLogin, hasCachedGoogleToken, showStatus, hideStatus } from './admin-core.js';
 
 // Cache נתונים
 let oneSignalDataCache = null;
@@ -34,11 +34,13 @@ export async function loadOneSignalStats(forceRefresh = false) {
     if (lastSentListEl) lastSentListEl.innerHTML = '<li class="analytics-loading-item">טוען נתונים מ-OneSignal...</li>';
 
     try {
+        const localRestKey = sessionStorage.getItem('onesignal_rest_key') || localStorage.getItem('onesignal_rest_key') || '';
         const res = await window.fetch(APPS_SCRIPT_URL, {
             method: 'POST',
             body: JSON.stringify({
                 action: 'getOneSignalStats',
-                ...getAppsScriptAuth()
+                ...getAppsScriptAuth(),
+                restKey: localRestKey
             })
         });
 
@@ -161,6 +163,27 @@ export async function loadSearchConsoleStats(forceRefresh = false) {
             } catch (scriptErr) {
                 console.warn('Apps Script GSC fallback to browser OAuth:', scriptErr);
             }
+        }
+
+        if (!forceRefresh && !hasCachedGoogleToken()) {
+            clicksEl.textContent = '-';
+            impressionsEl.textContent = '-';
+            if (ctrEl) ctrEl.textContent = '-';
+            if (positionEl) positionEl.textContent = '-';
+            if (statusNoteEl) statusNoteEl.textContent = 'דורש התחברות לגוגל';
+            if (pagesListEl) {
+                pagesListEl.innerHTML = `
+                    <li style="padding:10px 0; text-align:center;">
+                        <p style="color:#64748b; font-size:0.88rem; margin:0 0 10px;">
+                            לצפייה בנתוני Google Search Console יש לאשר התחברות חד־פעמית לחשבון גוגל המנהל את האתר.
+                        </p>
+                        <button type="button" id="gsc-connect-btn" class="premium-btn small" style="background-color:#2980b9;">
+                            <i class="fab fa-google"></i> התחבר ל-Search Console
+                        </button>
+                    </li>`;
+                document.getElementById('gsc-connect-btn')?.addEventListener('click', () => loadSearchConsoleStats(true));
+            }
+            return;
         }
 
         const token = await googleLogin();
@@ -311,6 +334,27 @@ export async function loadBingStats(forceRefresh = false) {
 
     if (!forceRefresh && bingDataCache) {
         renderBingData(bingDataCache);
+        return;
+    }
+
+    if (!forceRefresh && !hasCachedGoogleToken()) {
+        clicksEl.textContent = '-';
+        impressionsEl.textContent = '-';
+        if (ctrEl) ctrEl.textContent = '-';
+        if (positionEl) positionEl.textContent = '-';
+        if (statusNoteEl) statusNoteEl.textContent = 'דורש התחברות לגוגל';
+        if (pagesListEl) {
+            pagesListEl.innerHTML = `
+                <li style="padding:10px 0; text-align:center;">
+                    <p style="color:#64748b; font-size:0.88rem; margin:0 0 10px;">
+                        לצפייה בנתוני Google Search Console יש לאשר התחברות חד־פעמית לחשבון גוגל המנהל את האתר.
+                    </p>
+                    <button type="button" id="gsc-connect-btn" class="premium-btn small" style="background-color:#2980b9;">
+                        <i class="fab fa-google"></i> התחבר ל-Search Console
+                    </button>
+                </li>`;
+            document.getElementById('gsc-connect-btn')?.addEventListener('click', () => loadSearchConsoleStats(true));
+        }
         return;
     }
 

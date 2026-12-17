@@ -48,7 +48,7 @@ function doPost(e) {
         break;
       case 'getOneSignalStats':
         authorize_(data, 'analytics');
-        result = getOneSignalStats_();
+        result = getOneSignalStats_(data);
         break;
       case 'getBingStats':
         authorize_(data, 'analytics');
@@ -216,9 +216,9 @@ function sendPush_(data) {
   return { success: true, data: result };
 }
 
-function getOneSignalStats_() {
+function getOneSignalStats_(data) {
   const properties = PropertiesService.getScriptProperties();
-  const restKey = properties.getProperty('ONESIGNAL_REST_API_KEY');
+  const restKey = properties.getProperty('ONESIGNAL_REST_API_KEY') || cleanText_(data && data.restKey, 500);
   if (!restKey) throw new Error('Set ONESIGNAL_REST_API_KEY in Script Properties to enable OneSignal statistics');
 
   const appId = properties.getProperty('ONESIGNAL_APP_ID') || DEFAULT_ONESIGNAL_APP_ID;

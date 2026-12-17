@@ -75,6 +75,7 @@
 }
 
 .thumbnail-grid img.visible {
+    opacity: 1;
     animation: zoomIn 0.4s ease-out forwards;
 }
 

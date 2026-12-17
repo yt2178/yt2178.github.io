@@ -126,10 +126,13 @@ body.dark-mode #album-download-btn {
     text-align: center;
     color: white;
     margin-bottom: 20px;
+    padding: 0 65px;
+    box-sizing: border-box;
 }
 
 .grid-header h2 {
     margin: 0;
+    word-break: break-word;
 }
 
 .grid-close {

@@ -13,10 +13,15 @@ export let allLoadedAlbums = [];
 
 export const fetchCache = new Map(); // Export for testing
 
+function getFetchCache() {
+    return typeof fetchCache !== 'undefined' ? fetchCache : new Map();
+}
+
 // ---- פונקציות טעינה ועיבוד ----
 async function fetchAndParse(path) {
-    if (fetchCache.has(path)) {
-        return fetchCache.get(path);
+    const cache = getFetchCache();
+    if (cache.has(path)) {
+        return cache.get(path);
     }
 
     const fetchPromise = (async () => {
@@ -52,16 +57,16 @@ async function fetchAndParse(path) {
     return { error: true, message: "נתיב נתונים לא חוקי. יש צורך בקובץ news.json או gallery.json." };
     })();
 
-    fetchCache.set(path, fetchPromise);
+    cache.set(path, fetchPromise);
 
     try {
         const result = await fetchPromise;
         if (result && result.error) {
-            fetchCache.delete(path);
+            cache.delete(path);
         }
         return result;
     } catch (e) {
-        fetchCache.delete(path);
+        cache.delete(path);
         throw e;
     }
 }

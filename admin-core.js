@@ -55,6 +55,10 @@ window.tokenClient = null;
 let cachedGoogleToken = null;
 let tokenExpiry = 0;
 
+export function hasCachedGoogleToken() {
+    return !!(cachedGoogleToken && Date.now() < tokenExpiry);
+}
+
 export function updateGithubAuth(token, username) {
     GITHUB_TOKEN = token;
     GITHUB_USERNAME = username;
@@ -283,6 +287,9 @@ export function initGoogleLogin() {
             callback: () => {
                 // This will be overridden in googleLogin
             },
+            error_callback: () => {
+                // Handled per-call in googleLogin
+            }
         });
     } catch (err) {
         console.error("GIS Init Failed:", err);
@@ -324,6 +331,13 @@ export async function googleLogin() {
             } else {
                 reject(new Error("לא התקבל Access Token מגוגל."));
             }
+        };
+
+        window.tokenClient.error_callback = (err) => {
+            const msg = err?.type === 'popup_closed'
+                ? 'חלון ההתחברות לגוגל נסגר לפני השלמת האישור.'
+                : 'הדפדפן חסם את חלון ההתחברות לגוגל — לחץ שוב ואשר פתיחת חלון קופץ.';
+            reject(new Error(msg));
         };
 
         const scopeStr = GOOGLE_SCOPES;

@@ -101,7 +101,6 @@ export function openGridOverlay(albumData) {
             currentAlbumImages.forEach((imgData, index) => {
                 const thumb = document.createElement('img');
                 thumb.className = 'lazy-load';
-                thumb.loading = 'lazy';
                 thumb.width = 150;
                 thumb.height = 120;
                 thumb.src = imgData.src;
