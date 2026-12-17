@@ -60,10 +60,32 @@ export async function loadOneSignalStats(forceRefresh = false) {
         messagableCountEl.textContent = '-';
         if (lastSentListEl) {
             lastSentListEl.innerHTML = `
-                <li style="color:#e74c3c; padding:8px 0;">
-                    <i class="fas fa-exclamation-circle"></i> טרם הוגדר מפתח OneSignal REST API ב-Apps Script.
-                    <br><small style="color:#777;">הנתונים יוצגו אוטומטית ברגע שהמפתח יוגדר.</small>
+                <li style="padding:10px 0; font-size:0.85rem; color:#555;">
+                    <div style="color:#e74c3c; margin-bottom:8px;">
+                        <i class="fas fa-exclamation-circle"></i> טרם הוגדר מפתח OneSignal REST API ב-Apps Script.
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <input type="password" id="os-rest-key-input" placeholder="הזן OneSignal REST API Key" class="premium-input" style="flex:1; font-size:0.8rem; padding:6px 10px;">
+                        <button id="save-os-key-btn" type="button" class="premium-btn small" style="background-color:#2980b9;">שמור בשרת</button>
+                    </div>
+                    <small style="color:#888; display:block; margin-top:6px;">המפתח יישמר ב-Apps Script עבור כל המנהלים.</small>
                 </li>`;
+            document.getElementById('save-os-key-btn')?.addEventListener('click', async () => {
+                const key = document.getElementById('os-rest-key-input')?.value?.trim();
+                if (!key) return;
+                sessionStorage.setItem('onesignal_rest_key', key);
+                try {
+                    await window.fetch(APPS_SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'saveAnalyticsKeys',
+                            ...getAppsScriptAuth(),
+                            oneSignalRestKey: key
+                        })
+                    });
+                } catch { /* fallback to sessionStorage */ }
+                loadOneSignalStats(true);
+            });
         }
         if (statusNoteEl) statusNoteEl.textContent = 'לא מחובר';
     }
@@ -402,10 +424,20 @@ export async function loadBingStats(forceRefresh = false) {
                     ${lastBingError ? `<div style="color:#e67e22; font-size:0.8rem; margin-top:5px;"><i class="fas fa-info-circle"></i> שגיאה: ${escapeHtml(lastBingError)}</div>` : ''}
                 </li>`;
             
-            document.getElementById('save-bing-key-btn')?.addEventListener('click', () => {
+            document.getElementById('save-bing-key-btn')?.addEventListener('click', async () => {
                 const key = document.getElementById('bing-api-key-input')?.value?.trim();
                 if (key) {
                     sessionStorage.setItem('bing_webmaster_api_key', key);
+                    try {
+                        await window.fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                action: 'saveAnalyticsKeys',
+                                ...getAppsScriptAuth(),
+                                bingApiKey: key
+                            })
+                        });
+                    } catch { /* fallback to sessionStorage */ }
                     loadBingStats(true);
                 }
             });

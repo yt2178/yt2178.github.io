@@ -58,6 +58,10 @@ function doPost(e) {
         authorize_(data, 'analytics');
         result = getSearchConsoleStats_();
         break;
+      case 'saveAnalyticsKeys':
+        authorize_(data, 'main');
+        result = saveAnalyticsKeys_(data);
+        break;
       case 'mainAdminLogin':
       case 'setGithubToken':
         result = mainAdminLogin_(data);
@@ -292,6 +296,16 @@ function getBingStats_(data) {
     throw new Error('Bing statistics request failed');
   }
   return { success: true, d: result.d || [] };
+}
+
+function saveAnalyticsKeys_(data) {
+  const properties = PropertiesService.getScriptProperties();
+  const osKey = cleanText_(data && data.oneSignalRestKey, 500);
+  const bingKey = cleanText_(data && data.bingApiKey, 500);
+  if (!osKey && !bingKey) throw new Error('יש להזין לפחות מפתח אחד לשמירה');
+  if (osKey) properties.setProperty('ONESIGNAL_REST_API_KEY', osKey);
+  if (bingKey) properties.setProperty('BING_API_KEY', bingKey);
+  return { success: true };
 }
 
 const GITHUB_OWNER = 'yt2178';
