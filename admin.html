@@ -38,6 +38,9 @@
             <button id="main-admin-token-btn" type="button" class="premium-btn small secondary" title="כניסת מנהל ראשי עם טוקן">
                 <i class="fas fa-key"></i> כניסת מנהל ראשי
             </button>
+            <button id="change-password-btn" type="button" class="premium-btn small secondary" style="display:none;" title="שינוי סיסמה">
+                <i class="fas fa-lock"></i> שנה סיסמה
+            </button>
             <button id="theme-toggle-btn" class="premium-btn small" title="החלפת ערכת נושא">🌙 מצב כהה</button>
             <button id="logout-btn">יציאה</button>
         </div>
@@ -649,6 +652,12 @@
                         <input type="text" id="new-sub-admin-username" placeholder="שם משתמש" required>
                         <input type="password" id="new-sub-admin-password" placeholder="סיסמה (בעריכה: השאר ריק לשמירת הקיימת)" autocomplete="new-password">
                     </div>
+                    <div style="margin-bottom:16px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px;">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; color:#92400e;">
+                            <input type="checkbox" id="new-sub-admin-temp-password" checked>
+                            סיסמה זמנית (ברירת מחדל — המשתמש יראה הודעה ויתבקש להחליף סיסמה בכניסה הראשונה)
+                        </label>
+                    </div>
                     <div style="margin-bottom:16px;">
                         <strong style="display:block; margin-bottom:8px;">הרשאות גישה:</strong>
                         <div id="sub-admin-permissions-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
@@ -659,6 +668,18 @@
                             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="history"> היסטוריית פעולות</label>
                             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="analytics"> אנליטיקס וחיפוש</label>
                             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="site"> הגדרות האתר</label>
+                        </div>
+                    </div>
+                    <div id="sub-admin-history-perms-box" style="margin-bottom:16px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+                        <strong style="display:block; margin-bottom:8px;">איזה סוגי פעולות יראה בהיסטוריית הפעולות:</strong>
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="news" checked> פעולות ידיעות</label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="gallery" checked> פעולות גלריה</label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="messages" checked> פעולות הודעות</label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="tasks" checked> פעולות משימות</label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="site" checked> שינויי הגדרות</label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="login"> כניסות והתחברויות</label>
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="users"> ניהול משתמשים וסיסמאות</label>
                         </div>
                     </div>
                     <div class="form-actions">
@@ -672,6 +693,67 @@
                 <div id="sub-admins-list-container"></div>
             </div>
         </section>
+
+        <!-- מודאל שינוי סיסמה למנהל משנה (כניסה ראשונה עם סיסמה זמנית / שינוי יזום) -->
+        <div id="change-password-modal" class="news-modal" style="display:none; align-items:center; justify-content:center; z-index:10050;">
+            <div class="admin-card" style="max-width:440px; width:92%; margin:0; position:relative;">
+                <button type="button" id="close-change-password-modal" class="premium-btn small secondary" style="position:absolute; top:14px; left:14px; display:none;">✕</button>
+                <h3 id="change-password-title" style="margin-top:0;"><i class="fas fa-key"></i> שינוי סיסמה</h3>
+                <p id="change-password-notice" style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 12px; border-radius:8px; font-size:0.9rem; display:none;">
+                    זוהי סיסמה זמנית שהוגדרה על ידי המנהל הראשי. עליך להחליף לסיסמה אישית חדשה לפני המשך העבודה.
+                </p>
+                <form id="change-password-form" onsubmit="return false;">
+                    <div id="current-password-group" class="input-group" style="display:none;">
+                        <i class="fas fa-lock input-icon"></i>
+                        <input type="password" id="current-sub-password" placeholder="סיסמה נוכחית" autocomplete="current-password">
+                    </div>
+                    <div class="input-group">
+                        <i class="fas fa-key input-icon"></i>
+                        <input type="password" id="new-sub-password-input" placeholder="סיסמה חדשה (לפחות 4 תווים)" required autocomplete="new-password">
+                    </div>
+                    <div class="input-group">
+                        <i class="fas fa-check-double input-icon"></i>
+                        <input type="password" id="confirm-sub-password-input" placeholder="אימות סיסמה חדשה" required autocomplete="new-password">
+                    </div>
+                    <p id="change-password-error" style="color:#e74c3c; font-weight:600; font-size:0.9rem; margin:6px 0;"></p>
+                    <button type="submit" class="premium-btn" style="width:100%;">שמור סיסמה חדשה</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- מודאל שליחת תשובה ישירה מהאתר (דרך beit.halevi.6@gmail.com) -->
+        <div id="reply-message-modal" class="news-modal" style="display:none; align-items:center; justify-content:center; z-index:10050;">
+            <div class="admin-card" style="max-width:560px; width:94%; margin:0; position:relative;">
+                <button type="button" id="close-reply-modal" class="premium-btn small secondary" style="position:absolute; top:14px; left:14px;">✕</button>
+                <h3 style="margin-top:0;"><i class="fas fa-reply"></i> שליחת תשובה מהאתר</h3>
+                <p style="font-size:0.85rem; color:#64748b; margin-top:-4px; margin-bottom:14px;">
+                    התשובה תישלח ישירות מכתובת <strong>beit.halevi.6@gmail.com</strong> ללא צורך בהתחברות בדפדפן.
+                </p>
+                <form id="reply-message-form" onsubmit="return false;">
+                    <div style="margin-bottom:10px;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; margin-bottom:4px;">אל:</label>
+                        <input type="email" id="reply-to-input" readonly style="width:100%; background:#f1f5f9;">
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; margin-bottom:4px;">נושא:</label>
+                        <input type="text" id="reply-subject-input" required style="width:100%;">
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label style="display:block; font-weight:600; font-size:0.88rem; margin-bottom:4px;">תוכן התשובה:</label>
+                        <textarea id="reply-body-input" rows="7" required style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit; resize:vertical;"></textarea>
+                    </div>
+                    <p id="reply-modal-error" style="color:#e74c3c; font-weight:600; font-size:0.88rem; margin:6px 0;"></p>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <button type="submit" id="send-reply-submit-btn" class="premium-btn" style="flex:1;">
+                            <i class="fas fa-paper-plane"></i> שלח תשובה מ-beit.halevi.6@gmail.com
+                        </button>
+                        <a id="reply-gmail-fallback-link" href="#" target="_blank" rel="noopener noreferrer" class="premium-btn small secondary" style="text-decoration:none;">
+                            פתח ב-Gmail
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
 
         <div style="text-align: center; padding: 20px; font-size: 0.75rem; color: #7f8c8d; margin-top: 20px; opacity: 0.7;">
             Beit Halevi v1.0.35 | SW v67

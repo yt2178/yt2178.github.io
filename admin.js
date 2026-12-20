@@ -283,10 +283,16 @@ function showAdminPanel() {
         if (lBtn) lBtn.style.display = 'inline-block';
         const mainTokenBtn = document.getElementById('main-admin-token-btn');
         if (mainTokenBtn) mainTokenBtn.style.display = 'none';
+        const chgPwdBtn = document.getElementById('change-password-btn');
+        if (chgPwdBtn) chgPwdBtn.style.display = isSubAdminMode() ? 'inline-block' : 'none';
 
         if (hasAdminPermission('news')) loadAndRenderNewsList();
         if (hasAdminPermission('gallery')) loadAndRenderGallery();
         if (hasAdminPermission('messages')) updateMessagesBadgeCount();
+
+        if (isSubAdminMode() && getSubAdminSession()?.mustChangePassword) {
+            openChangePasswordModal(true);
+        }
 
         // [חדש] עדכון תצוגת תפריט תחתון
         window.dispatchEvent(new Event('admin-login-success'));
@@ -297,6 +303,8 @@ function showAdminPanel() {
         loginSection.style.display = 'block';
         const lBtn = document.getElementById('logout-btn');
         if (lBtn) lBtn.style.display = 'none';
+        const chgPwdBtn = document.getElementById('change-password-btn');
+        if (chgPwdBtn) chgPwdBtn.style.display = 'none';
         const mainTokenBtn = document.getElementById('main-admin-token-btn');
         if (mainTokenBtn) mainTokenBtn.style.display = 'inline-block';
 
@@ -569,7 +577,16 @@ async function loadAndRenderHistory() {
         if (!response.ok) throw new Error('Failed to load history');
 
         const fileData = await response.json();
-        const history = JSON.parse(decodeBase64ToUtf8(fileData.content.replace(/\n/g, '')));
+        let history = JSON.parse(decodeBase64ToUtf8(fileData.content.replace(/\n/g, '')));
+
+        // סינון היסטוריה למנהל משנה לפי ההרשאות שהוגדרו על ידי המנהל הראשי
+        if (isSubAdminMode()) {
+            const sess = getSubAdminSession();
+            const allowedTypes = Array.isArray(sess?.historyPermissions) && sess.historyPermissions.length > 0
+                ? sess.historyPermissions
+                : (Array.isArray(sess?.permissions) ? sess.permissions : []);
+            history = history.filter(log => allowedTypes.includes(log.type || 'general'));
+        }
 
         container.replaceChildren();
         if (history.length === 0) {
@@ -724,25 +741,28 @@ function createMessageCardElement(timestamp, name, email, body, messageId) {
     const cleanEmail = (email || '').trim();
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
 
-    const replyBtn = document.createElement('a');
+    const replyBtn = document.createElement('button');
+    replyBtn.type = 'button';
     replyBtn.className = 'premium-btn small secondary reply-btn';
-    replyBtn.target = "_blank";
-    replyBtn.rel = "noopener noreferrer";
-    const subject = encodeURIComponent("תגובה לפנייתך באתר ישיבת בית הלוי");
+    const subjectText = "תגובה לפנייתך באתר ישיבת בית הלוי";
     const rawBody = (body || '').trim();
-    const shortExcerpt = rawBody.length > 300 ? rawBody.slice(0, 300) + '...' : rawBody;
-    const mailBody = encodeURIComponent(`שלום ${name || ''},\n\nבהמשך להודעתך באתר:\n"${shortExcerpt}"\n\n---\nישיבת בית הלוי`);
+    const defaultReplyBody = `שלום ${name || ''},\n\nבהמשך להודעתך באתר:\n"${rawBody}"\n\n---\nישיבת בית הלוי`;
     if (hasValidEmail) {
-        replyBtn.href = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(REPLY_FROM_EMAIL)}&to=${encodeURIComponent(cleanEmail)}&su=${subject}&body=${mailBody}`;
-        replyBtn.title = `השב אך ורק מהמייל ${REPLY_FROM_EMAIL}`;
+        replyBtn.title = `השב ישירות מהאתר מכתובת ${REPLY_FROM_EMAIL}`;
+        replyBtn.addEventListener('click', () => {
+            openReplyModal({
+                to: cleanEmail,
+                name: name || '',
+                subject: subjectText,
+                body: defaultReplyBody,
+                rawBody
+            });
+        });
     } else {
-        replyBtn.href = '#';
-        replyBtn.setAttribute('aria-disabled', 'true');
+        replyBtn.disabled = true;
         replyBtn.title = 'לא ניתן להשיב — לא צוינה כתובת אימייל תקינה';
         replyBtn.style.opacity = '0.5';
-        replyBtn.style.pointerEvents = 'none';
     }
-    replyBtn.style.textDecoration = 'none';
     const replyIcon = document.createElement('i');
     replyIcon.className = 'fas fa-reply';
     replyBtn.appendChild(replyIcon);
@@ -1227,7 +1247,9 @@ async function initAdmin() {
                 setSubAdminSession({
                     username: data.username,
                     passwordHash,
-                    permissions: Array.isArray(data.permissions) ? data.permissions : []
+                    permissions: Array.isArray(data.permissions) ? data.permissions : [],
+                    historyPermissions: Array.isArray(data.historyPermissions) ? data.historyPermissions : [],
+                    mustChangePassword: !!data.mustChangePassword
                 });
                 sessionStorage.setItem(GITHUB_USERNAME_KEY, data.username);
                 sessionStorage.setItem(GITHUB_TOKEN_KEY, SUB_ADMIN_TOKEN_SENTINEL);
@@ -1327,6 +1349,11 @@ async function initAdmin() {
     });
     document.getElementById('sub-admin-user-form')?.addEventListener('submit', handleSaveSubAdmin);
     document.getElementById('cancel-sub-admin-edit')?.addEventListener('click', resetSubAdminForm);
+    document.getElementById('change-password-btn')?.addEventListener('click', () => openChangePasswordModal(false));
+    document.getElementById('close-change-password-modal')?.addEventListener('click', closeChangePasswordModal);
+    document.getElementById('change-password-form')?.addEventListener('submit', handleChangeSubAdminPassword);
+    document.getElementById('close-reply-modal')?.addEventListener('click', closeReplyModal);
+    document.getElementById('reply-message-form')?.addEventListener('submit', handleSendReplySubmit);
     document.getElementById('save-all-site-settings')?.addEventListener('click', saveAllSiteSettings);
     document.getElementById('ping-indexnow-btn')?.addEventListener('click', pingIndexNow);
 
@@ -1510,6 +1537,8 @@ function resetSubAdminForm() {
     if (orig) orig.value = '';
     const pass = document.getElementById('new-sub-admin-password');
     if (pass) pass.required = true;
+    const tempCb = document.getElementById('new-sub-admin-temp-password');
+    if (tempCb) tempCb.checked = true;
     const cancel = document.getElementById('cancel-sub-admin-edit');
     if (cancel) cancel.style.display = 'none';
 }
@@ -1537,10 +1566,12 @@ async function loadAndRenderSubAdmins() {
             details.className = 'item-details';
             const info = document.createElement('div');
             const nameH3 = document.createElement('h3');
-            nameH3.textContent = u.username;
+            nameH3.textContent = u.username + (u.mustChangePassword ? ' (סיסמה זמנית — ממתין להחלפה)' : ' (סיסמה קבועה ✓)');
             const permsP = document.createElement('p');
             const labels = (u.permissions || []).map(p => PERMISSION_MAP.find(m => m.perm === p)?.label || p);
-            permsP.textContent = labels.length ? `הרשאות: ${labels.join(' • ')}` : 'ללא הרשאות';
+            const histLabels = (u.historyPermissions || []).map(h => PERMISSION_MAP.find(m => m.perm === h)?.label || (h === 'users' ? 'משתמשים' : h === 'login' ? 'כניסות' : h));
+            permsP.textContent = (labels.length ? `הרשאות: ${labels.join(' • ')}` : 'ללא הרשאות') +
+                (histLabels.length ? ` | היסטוריה: ${histLabels.join(', ')}` : '');
             info.appendChild(nameH3);
             info.appendChild(permsP);
             details.appendChild(info);
@@ -1559,8 +1590,16 @@ async function loadAndRenderSubAdmins() {
                     passEl.value = '';
                     passEl.required = false;
                 }
+                const tempCb = document.getElementById('new-sub-admin-temp-password');
+                if (tempCb) tempCb.checked = !!u.mustChangePassword;
                 document.querySelectorAll('.sub-perm-cb').forEach(cb => {
                     cb.checked = (u.permissions || []).includes(cb.value);
+                });
+                const histList = Array.isArray(u.historyPermissions) && u.historyPermissions.length > 0
+                    ? u.historyPermissions
+                    : (u.permissions || []);
+                document.querySelectorAll('.sub-hist-cb').forEach(cb => {
+                    cb.checked = histList.includes(cb.value);
                 });
                 const cancel = document.getElementById('cancel-sub-admin-edit');
                 if (cancel) cancel.style.display = 'inline-block';
@@ -1589,7 +1628,9 @@ async function handleSaveSubAdmin(e) {
     const origName = (document.getElementById('edit-sub-admin-original-name')?.value || '').trim();
     const username = (document.getElementById('new-sub-admin-username')?.value || '').trim();
     const password = document.getElementById('new-sub-admin-password')?.value || '';
+    const mustChangePassword = !!document.getElementById('new-sub-admin-temp-password')?.checked;
     const permissions = Array.from(document.querySelectorAll('.sub-perm-cb:checked')).map(cb => cb.value);
+    const historyPermissions = Array.from(document.querySelectorAll('.sub-hist-cb:checked')).map(cb => cb.value);
 
     if (!username) {
         showStatus('נא להזין שם משתמש', null, true);
@@ -1613,7 +1654,9 @@ async function handleSaveSubAdmin(e) {
         const record = {
             username,
             passwordHash,
-            permissions
+            permissions,
+            historyPermissions,
+            mustChangePassword
         };
         if (existingIdx >= 0) {
             users[existingIdx] = record;
@@ -1623,7 +1666,7 @@ async function handleSaveSubAdmin(e) {
 
         await saveSubAdminsToServer(users);
         await syncServerGithubToken(GITHUB_TOKEN);
-        logEvent(`עדכן הרשאות משתמש: ${username}`, 'users');
+        logEvent(`עדכן הרשאות משתמש: ${username}${mustChangePassword ? ' (סיסמה זמנית)' : ''}`, 'users');
         resetSubAdminForm();
         showStatus('המשתמש נשמר בהצלחה בשרת! ✅', 100);
         setTimeout(hideStatus, 1500);
@@ -1647,5 +1690,165 @@ async function handleDeleteSubAdmin(username) {
         await loadAndRenderSubAdmins();
     } catch (err) {
         handleApiError(err);
+    }
+}
+
+// ============================================================
+// החלפת סיסמה למנהל משנה (זמנית או יזומה)
+// ============================================================
+let isForcedPasswordChange = false;
+
+function openChangePasswordModal(forced = false) {
+    const modal = document.getElementById('change-password-modal');
+    if (!modal) return;
+    isForcedPasswordChange = forced;
+    const notice = document.getElementById('change-password-notice');
+    const closeBtn = document.getElementById('close-change-password-modal');
+    const curGroup = document.getElementById('current-password-group');
+    const curInput = document.getElementById('current-sub-password');
+    const errEl = document.getElementById('change-password-error');
+    const form = document.getElementById('change-password-form');
+    if (form) form.reset();
+    if (errEl) errEl.textContent = '';
+    if (notice) notice.style.display = forced ? 'block' : 'none';
+    if (closeBtn) closeBtn.style.display = forced ? 'none' : 'inline-block';
+    if (curGroup) curGroup.style.display = forced ? 'none' : 'flex';
+    if (curInput) curInput.required = !forced;
+    modal.style.display = 'flex';
+}
+
+function closeChangePasswordModal() {
+    if (isForcedPasswordChange) return;
+    const modal = document.getElementById('change-password-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function handleChangeSubAdminPassword(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('change-password-error');
+    if (errEl) errEl.textContent = '';
+
+    const currentPwd = document.getElementById('current-sub-password')?.value || '';
+    const newPwd = document.getElementById('new-sub-password-input')?.value || '';
+    const confirmPwd = document.getElementById('confirm-sub-password-input')?.value || '';
+
+    if (newPwd.length < 4) {
+        if (errEl) errEl.textContent = 'הסיסמה החדשה חייבת להכיל לפחות 4 תווים.';
+        return;
+    }
+    if (newPwd !== confirmPwd) {
+        if (errEl) errEl.textContent = 'הסיסמאות החדשות אינן תואמות.';
+        return;
+    }
+
+    showStatus('מעדכן סיסמה...', 50);
+    try {
+        const newPasswordHash = await hashPasswordSha256(newPwd);
+        const currentPasswordHash = !isForcedPasswordChange && currentPwd
+            ? await hashPasswordSha256(currentPwd)
+            : '';
+
+        const res = await window.fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'changeSubAdminPassword',
+                ...getAppsScriptAuth(),
+                currentPasswordHash,
+                newPasswordHash
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || 'עדכון הסיסמה נכשל');
+        }
+
+        const sess = getSubAdminSession();
+        if (sess) {
+            setSubAdminSession({
+                ...sess,
+                passwordHash: newPasswordHash,
+                mustChangePassword: false
+            });
+        }
+
+        logEvent(isForcedPasswordChange ? 'החליף סיסמה זמנית לסיסמה קבועה' : 'שינה את סיסמת המשתמש', 'users');
+        isForcedPasswordChange = false;
+        const modal = document.getElementById('change-password-modal');
+        if (modal) modal.style.display = 'none';
+        showStatus('הסיסמה הוחלפה בהצלחה! ✅', 100);
+        setTimeout(hideStatus, 1500);
+    } catch (err) {
+        hideStatus();
+        if (errEl) errEl.textContent = err.message || 'שגיאה בעדכון הסיסמה';
+    }
+}
+
+// ============================================================
+// שליחת תשובה להודעות ישירות מהאתר (דרך beit.halevi.6@gmail.com)
+// ============================================================
+function openReplyModal({ to, name, subject, body, rawBody }) {
+    const modal = document.getElementById('reply-message-modal');
+    if (!modal) return;
+    document.getElementById('reply-to-input').value = to;
+    document.getElementById('reply-subject-input').value = subject;
+    document.getElementById('reply-body-input').value = body;
+    document.getElementById('reply-modal-error').textContent = '';
+
+    const fallbackLink = document.getElementById('reply-gmail-fallback-link');
+    if (fallbackLink) {
+        const shortExcerpt = (rawBody || '').length > 300 ? rawBody.slice(0, 300) + '...' : (rawBody || '');
+        const mailBody = encodeURIComponent(`שלום ${name || ''},\n\nבהמשך להודעתך באתר:\n"${shortExcerpt}"\n\n---\nישיבת בית הלוי`);
+        fallbackLink.href = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(REPLY_FROM_EMAIL)}&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${mailBody}`;
+    }
+
+    modal.style.display = 'flex';
+}
+
+function closeReplyModal() {
+    const modal = document.getElementById('reply-message-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function handleSendReplySubmit(e) {
+    e.preventDefault();
+    const errEl = document.getElementById('reply-modal-error');
+    const submitBtn = document.getElementById('send-reply-submit-btn');
+    if (errEl) errEl.textContent = '';
+
+    const to = (document.getElementById('reply-to-input')?.value || '').trim();
+    const subject = (document.getElementById('reply-subject-input')?.value || '').trim();
+    const body = (document.getElementById('reply-body-input')?.value || '').trim();
+
+    if (!to || !body) {
+        if (errEl) errEl.textContent = 'יש למלא כתובת נמען ותוכן לתשובה.';
+        return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    showStatus(`שולח מייל מ-${REPLY_FROM_EMAIL}...`, 50);
+    try {
+        const res = await window.fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'replyToMessage',
+                ...getAppsScriptAuth(),
+                to,
+                subject,
+                body
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || 'שליחת המייל נכשלה');
+        }
+        logEvent(`שלח תשובה במייל אל ${to}`, 'messages');
+        closeReplyModal();
+        showStatus(`התשובה נשלחה בהצלחה מ-${REPLY_FROM_EMAIL}! ✅`, 100);
+        setTimeout(hideStatus, 1800);
+    } catch (err) {
+        hideStatus();
+        if (errEl) errEl.textContent = err.message || 'שגיאה בשליחת המייל';
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }

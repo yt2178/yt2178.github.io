@@ -69,6 +69,14 @@ function doPost(e) {
       case 'subAdminLogin':
         result = subAdminLogin_(data);
         break;
+      case 'changeSubAdminPassword':
+        authorize_(data);
+        result = changeSubAdminPassword_(data);
+        break;
+      case 'replyToMessage':
+        authorize_(data, 'messages');
+        result = replyToMessage_(data);
+        break;
       case 'getSubAdmins':
         authorize_(data, 'main_only');
         result = getSubAdmins_();
@@ -399,7 +407,10 @@ function getSubAdmins_() {
   const list = getSubAdminsList_().map(function(u) {
     return {
       username: u.username,
-      permissions: Array.isArray(u.permissions) ? u.permissions : []
+      permissions: Array.isArray(u.permissions) ? u.permissions : [],
+      historyPermissions: Array.isArray(u.historyPermissions) ? u.historyPermissions : [],
+      mustChangePassword: !!u.mustChangePassword,
+      passwordUpdatedAt: u.passwordUpdatedAt || null
     };
   });
   return { success: true, users: list };
@@ -419,15 +430,29 @@ function saveSubAdmins_(data) {
     const username = cleanText_(u.username, 120);
     if (!username) throw new Error('שם משתמש חסר');
     const perms = Array.isArray(u.permissions) ? u.permissions : [];
+    const histPerms = Array.isArray(u.historyPermissions) ? u.historyPermissions : perms;
+    const prev = existingByName[username];
     let passwordHash = cleanText_(u.passwordHash, 128);
-    if (!passwordHash && existingByName[username]) {
-      passwordHash = existingByName[username].passwordHash;
+    let mustChangePassword = prev ? !!prev.mustChangePassword : false;
+    let passwordUpdatedAt = prev ? (prev.passwordUpdatedAt || null) : null;
+
+    if (passwordHash) {
+      mustChangePassword = !!u.mustChangePassword;
+      passwordUpdatedAt = new Date().toISOString();
+    } else if (prev) {
+      passwordHash = prev.passwordHash;
+      if (typeof u.mustChangePassword === 'boolean') {
+        mustChangePassword = u.mustChangePassword;
+      }
     }
     if (!passwordHash) throw new Error('נדרשת סיסמה עבור ' + username);
     return {
       username: username,
       passwordHash: passwordHash,
-      permissions: perms
+      permissions: perms,
+      historyPermissions: histPerms,
+      mustChangePassword: mustChangePassword,
+      passwordUpdatedAt: passwordUpdatedAt
     };
   });
 
@@ -449,10 +474,12 @@ function subAdminLogin_(data) {
   if (user.passwordHash !== passwordHash) throw new Error('הסיסמה שגויה');
 
   const perms = Array.isArray(user.permissions) ? user.permissions : [];
+  const histPerms = Array.isArray(user.historyPermissions) ? user.historyPermissions : perms;
   const sessionToken = createSession_({
     role: 'sub',
     username: user.username,
-    permissions: perms
+    permissions: perms,
+    historyPermissions: histPerms
   });
 
   return {
@@ -460,8 +487,62 @@ function subAdminLogin_(data) {
     sessionToken: sessionToken,
     username: user.username,
     permissions: perms,
+    historyPermissions: histPerms,
+    mustChangePassword: !!user.mustChangePassword,
     hasServerToken: !!githubToken
   };
+}
+
+function changeSubAdminPassword_(data) {
+  const session = data._session;
+  if (!session || session.role !== 'sub' || !session.username) {
+    throw new Error('פעולה זו מיועדת למנהלי משנה בלבד');
+  }
+  const newPasswordHash = cleanText_(data.newPasswordHash, 128);
+  const currentPasswordHash = cleanText_(data.currentPasswordHash, 128);
+  if (!newPasswordHash) throw new Error('יש להזין סיסמה חדשה');
+
+  const list = getSubAdminsList_();
+  const idx = list.findIndex(function(u) {
+    return u && u.username === session.username;
+  });
+  if (idx === -1) throw new Error('המשתמש לא נמצא');
+
+  const user = list[idx];
+  if (!user.mustChangePassword) {
+    if (!currentPasswordHash || currentPasswordHash !== user.passwordHash) {
+      throw new Error('הסיסמה הנוכחית שגויה');
+    }
+  }
+  if (newPasswordHash === user.passwordHash) {
+    throw new Error('הסיסמה החדשה חייבת להיות שונה מהסיסמה הקודמת');
+  }
+
+  user.passwordHash = newPasswordHash;
+  user.mustChangePassword = false;
+  user.passwordUpdatedAt = new Date().toISOString();
+  list[idx] = user;
+  saveSubAdminsList_(list);
+
+  return { success: true, mustChangePassword: false };
+}
+
+function replyToMessage_(data) {
+  const to = cleanText_(data.to, 320);
+  const subject = cleanText_(data.subject || 'תגובה לפנייתך באתר ישיבת בית הלוי', 300);
+  const body = cleanText_(data.body, 15000);
+  if (!isValidEmail_(to)) throw new Error('כתובת האימייל של הנמען אינה תקינה');
+  if (!body) throw new Error('נא להזין תוכן לתשובה');
+
+  MailApp.sendEmail({
+    to: to,
+    subject: subject,
+    body: body,
+    name: 'ישיבת בית הלוי',
+    replyTo: NOTIFICATION_EMAIL
+  });
+
+  return { success: true, sentFrom: NOTIFICATION_EMAIL, to: to };
 }
 
 function isPathAllowedForSubAdmin_(path, permissions) {
