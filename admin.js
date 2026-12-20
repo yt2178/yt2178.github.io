@@ -29,6 +29,7 @@ const DRAFT_KEY = 'news_draft_v1';
 const THEME_KEY = 'admin_theme';
 
 export let easyMDE;
+let isForcedPasswordChange = false;
 
 // Theme functions
 function applyTheme(theme) {
@@ -1695,7 +1696,6 @@ async function handleDeleteSubAdmin(username) {
 // ============================================================
 // החלפת סיסמה למנהל משנה (זמנית או יזומה)
 // ============================================================
-let isForcedPasswordChange = false;
 
 function openChangePasswordModal(forced = false) {
     const modal = document.getElementById('change-password-modal');
