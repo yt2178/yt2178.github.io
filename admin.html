@@ -383,12 +383,18 @@
                             </div>
                             <div class="input-group">
                                 <label><strong>REST API Key (מפתח תקשורת לשליחת התראות):</strong></label>
-                                <input type="password" id="site-onesignal-rest" placeholder="מוגדר ישירות בשרת האוטומטי (Apps Script)" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ddd; font-family: monospace;" dir="ltr" autocomplete="current-password">
+                                <div class="password-field-wrapper">
+                                    <input type="password" id="site-onesignal-rest" placeholder="מוגדר ישירות בשרת האוטומטי (Apps Script)" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ddd; font-family: monospace;" dir="ltr" autocomplete="current-password">
+                                    <i class="fas fa-eye toggle-password" data-target="site-onesignal-rest" title="הצג / הסתר"></i>
+                                </div>
                                 <small style="color: #7f8c8d;">שליחת התראות מתבצעת אוטומטית דרך Google Apps Script ללא צורך בהזנת מפתח כאן.</small>
                             </div>
                             <div class="input-group">
                                 <label><strong>סוד Apps Script למנהל:</strong></label>
-                                <input type="password" id="apps-script-secret" placeholder="הזן את אותו הסוד שהוגדר בפרויקט Apps Script" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ddd; font-family: monospace;" dir="ltr" autocomplete="new-password">
+                                <div class="password-field-wrapper">
+                                    <input type="password" id="apps-script-secret" placeholder="הזן את אותו הסוד שהוגדר בפרויקט Apps Script" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ddd; font-family: monospace;" dir="ltr" autocomplete="new-password">
+                                    <i class="fas fa-eye toggle-password" data-target="apps-script-secret" title="הצג / הסתר"></i>
+                                </div>
                                 <small style="color: #7f8c8d;">נשמר רק בכרטיסייה זו ואינו נכתב בקובצי האתר.</small>
                             </div>
                             <div class="form-actions" style="margin-top:5px;">
@@ -650,7 +656,10 @@
                     <input type="hidden" id="edit-sub-admin-original-name" value="">
                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
                         <input type="text" id="new-sub-admin-username" placeholder="שם משתמש" required>
-                        <input type="password" id="new-sub-admin-password" placeholder="סיסמה (בעריכה: השאר ריק לשמירת הקיימת)" autocomplete="new-password">
+                        <div class="password-field-wrapper">
+                            <input type="password" id="new-sub-admin-password" placeholder="סיסמה (בעריכה: השאר ריק לשמירת הקיימת)" autocomplete="new-password">
+                            <i class="fas fa-eye toggle-password" data-target="new-sub-admin-password" title="הצג / הסתר סיסמה"></i>
+                        </div>
                     </div>
                     <div style="margin-bottom:16px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px;">
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; color:#92400e;">
@@ -706,14 +715,17 @@
                     <div id="current-password-group" class="input-group" style="display:none;">
                         <i class="fas fa-lock input-icon"></i>
                         <input type="password" id="current-sub-password" placeholder="סיסמה נוכחית" autocomplete="current-password">
+                        <i class="fas fa-eye toggle-password" data-target="current-sub-password" title="הצג / הסתר סיסמה"></i>
                     </div>
                     <div class="input-group">
                         <i class="fas fa-key input-icon"></i>
                         <input type="password" id="new-sub-password-input" placeholder="סיסמה חדשה (לפחות 4 תווים)" required autocomplete="new-password">
+                        <i class="fas fa-eye toggle-password" data-target="new-sub-password-input" title="הצג / הסתר סיסמה"></i>
                     </div>
                     <div class="input-group">
                         <i class="fas fa-check-double input-icon"></i>
                         <input type="password" id="confirm-sub-password-input" placeholder="אימות סיסמה חדשה" required autocomplete="new-password">
+                        <i class="fas fa-eye toggle-password" data-target="confirm-sub-password-input" title="הצג / הסתר סיסמה"></i>
                     </div>
                     <p id="change-password-error" style="color:#e74c3c; font-weight:600; font-size:0.9rem; margin:6px 0;"></p>
                     <button type="submit" class="premium-btn" style="width:100%;">שמור סיסמה חדשה</button>

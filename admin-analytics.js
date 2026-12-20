@@ -163,8 +163,11 @@ export async function loadOneSignalStats(forceRefresh = false) {
                     <div style="color:#e74c3c; margin-bottom:8px;">
                         <i class="fas fa-exclamation-circle"></i> טרם הוגדר מפתח OneSignal REST API ב-Apps Script.
                     </div>
-                    <div style="display:flex; gap:6px;">
-                        <input type="password" id="os-rest-key-input" placeholder="הזן OneSignal REST API Key" class="premium-input" style="flex:1; font-size:0.8rem; padding:6px 10px;">
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <div class="password-field-wrapper" style="flex:1;">
+                            <input type="password" id="os-rest-key-input" placeholder="הזן OneSignal REST API Key" class="premium-input" style="width:100%; font-size:0.8rem; padding:6px 10px;">
+                            <i class="fas fa-eye toggle-password" data-target="os-rest-key-input" title="הצג / הסתר"></i>
+                        </div>
                         <button id="save-os-key-btn" type="button" class="premium-btn small" style="background-color:#2980b9;">שמור בשרת</button>
                     </div>
                     <small style="color:#888; display:block; margin-top:6px;">המפתח יישמר ב-Apps Script עבור כל המנהלים.</small>
@@ -554,8 +557,11 @@ export async function loadBingStats(forceRefresh = false) {
                     <div style="margin-bottom:8px;">
                         <i class="fas fa-key" style="color:#f39c12;"></i> <strong>חיבור מפתח Bing Webmaster API:</strong>
                     </div>
-                    <div style="display:flex; gap:6px;">
-                        <input type="password" id="bing-api-key-input" placeholder="הזן מפתח API של Bing" class="premium-input" style="flex:1; font-size:0.8rem; padding:6px 10px;" value="${escapeHtml(localApiKey)}">
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <div class="password-field-wrapper" style="flex:1;">
+                            <input type="password" id="bing-api-key-input" placeholder="הזן מפתח API של Bing" class="premium-input" style="width:100%; font-size:0.8rem; padding:6px 10px;" value="${escapeHtml(localApiKey)}">
+                            <i class="fas fa-eye toggle-password" data-target="bing-api-key-input" title="הצג / הסתר"></i>
+                        </div>
                         <button id="save-bing-key-btn" class="premium-btn small" style="background-color:#2980b9;">שמור</button>
                     </div>
                     <small style="color:#888; display:block; margin-top:6px;">ניתן להפיק מפתח ב-Bing Webmasters > Settings > API Access</small>

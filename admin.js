@@ -1391,22 +1391,6 @@ async function initAdmin() {
         if (confirm('האם אתה בטוח שברצונך למחוק את הטיוטה?')) clearNewsDraft();
     });
 
-    document.querySelectorAll('.toggle-password').forEach(icon => {
-        icon.addEventListener('click', () => {
-            const targetId = icon.getAttribute('data-target');
-            const input = document.getElementById(targetId);
-            if (input && input.type === 'password') {
-                input.type = 'text';
-                icon.classList.remove('fa-eye');
-                icon.classList.add('fa-eye-slash');
-            } else if (input) {
-                input.type = 'password';
-                icon.classList.remove('fa-eye-slash');
-                icon.classList.add('fa-eye');
-            }
-        });
-    });
-
     document.getElementById('cancel-news-edit')?.addEventListener('click', resetNewsForm);
 
     // Bottom nav
@@ -1441,6 +1425,21 @@ document.addEventListener('click', (e) => {
     const deleteMsgBtn = e.target.closest('.delete-msg-btn');
     if (deleteMsgBtn) {
         handleDeleteMessage(deleteMsgBtn.dataset.id);
+    }
+
+    const togglePwdIcon = e.target.closest('.toggle-password');
+    if (togglePwdIcon) {
+        const targetId = togglePwdIcon.getAttribute('data-target');
+        const input = document.getElementById(targetId);
+        if (input && input.type === 'password') {
+            input.type = 'text';
+            togglePwdIcon.classList.remove('fa-eye');
+            togglePwdIcon.classList.add('fa-eye-slash');
+        } else if (input) {
+            input.type = 'password';
+            togglePwdIcon.classList.remove('fa-eye-slash');
+            togglePwdIcon.classList.add('fa-eye');
+        }
     }
 });
 
