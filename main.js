@@ -145,7 +145,7 @@ if (contactForm) {
         statusMessage.style.marginTop = '10px';
 
         // הכתובת של ה-Google Apps Script Web App המרכזי
-        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz4w37jac1yhOHnlP0M7LL1inAEVYbpVejweiE79dIHBgGOrkoWyd2YFq2ioowALVy6rA/exec";
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzXP3SKhoLqPjGSVynW5xdwcbADHMS7KbJMESh7Zc2mvKXhf_UBvk2c4fRybbux9VA3jA/exec";
 
         // בדיקת האניפוט
         if (contactForm.honeypot && contactForm.honeypot.value !== "") {
