@@ -1350,6 +1350,7 @@ async function initAdmin() {
     });
     document.getElementById('sub-admin-user-form')?.addEventListener('submit', handleSaveSubAdmin);
     document.getElementById('cancel-sub-admin-edit')?.addEventListener('click', resetSubAdminForm);
+    document.querySelector('.sub-perm-cb[value="history"]')?.addEventListener('change', syncHistoryPermsBoxVisibility);
     document.getElementById('change-password-btn')?.addEventListener('click', () => openChangePasswordModal(false));
     document.getElementById('close-change-password-modal')?.addEventListener('click', closeChangePasswordModal);
     document.getElementById('change-password-form')?.addEventListener('submit', handleChangeSubAdminPassword);
@@ -1530,6 +1531,14 @@ async function saveSubAdminsToServer(users) {
     return Array.isArray(data.users) ? data.users : [];
 }
 
+function syncHistoryPermsBoxVisibility() {
+    const historyCb = document.querySelector('.sub-perm-cb[value="history"]');
+    const box = document.getElementById('sub-admin-history-perms-box');
+    if (box) {
+        box.style.display = historyCb && historyCb.checked ? 'block' : 'none';
+    }
+}
+
 function resetSubAdminForm() {
     const form = document.getElementById('sub-admin-user-form');
     if (form) form.reset();
@@ -1541,6 +1550,7 @@ function resetSubAdminForm() {
     if (tempCb) tempCb.checked = true;
     const cancel = document.getElementById('cancel-sub-admin-edit');
     if (cancel) cancel.style.display = 'none';
+    syncHistoryPermsBoxVisibility();
 }
 
 async function loadAndRenderSubAdmins() {
@@ -1603,6 +1613,7 @@ async function loadAndRenderSubAdmins() {
                 });
                 const cancel = document.getElementById('cancel-sub-admin-edit');
                 if (cancel) cancel.style.display = 'inline-block';
+                syncHistoryPermsBoxVisibility();
             });
 
             const delBtn = document.createElement('button');
