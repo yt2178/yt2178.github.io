@@ -154,7 +154,7 @@
                     <div class="card-icon"><i class="fas fa-list-check"></i></div>
                     <div class="card-content">
                         <h3>משימות מנהלים</h3>
-                        <p>ניהול משימות לביצוע וסנכרון בין המנהלים</p>
+                        <p>ניהול משימות עריכת האתר, תיקון ושיפור דברים לביצוע</p>
                     </div>
                 </div>
                 <!-- [חדש] קטגוריית אנליטיקס וסטטיסטיקות -->
@@ -205,9 +205,20 @@
                     </div>
                 </div>
                 <form id="add-news-form">
-                    <input type="text" id="news-title" placeholder="כותרת הידיעה" required>
-                    <input type="date" id="news-date" required>
-                    <textarea id="news-body"></textarea>
+                    <div class="admin-form-grid">
+                        <div class="admin-field">
+                            <label for="news-title" class="admin-field-label">כותרת הידיעה</label>
+                            <input type="text" id="news-title" placeholder="הזן כותרת ברורה לידיעה..." required>
+                        </div>
+                        <div class="admin-field">
+                            <label for="news-date" class="admin-field-label">תאריך פרסום</label>
+                            <input type="date" id="news-date" required>
+                        </div>
+                    </div>
+                    <div class="admin-field" style="margin-bottom: 14px;">
+                        <label for="news-body" class="admin-field-label">תוכן הידיעה</label>
+                        <textarea id="news-body"></textarea>
+                    </div>
                     <div class="form-actions">
                         <button type="submit" class="premium-btn">פרסם ידיעה</button>
                         <button type="button" id="save-draft-btn" class="premium-btn small secondary" title="שמור טיוטה בצורה מקומית"><i class="fas fa-save"></i> שמור טיוטה</button>
@@ -244,10 +255,15 @@
             <div class="admin-card">
                 <h3>הוספת אלבום חדש</h3>
                 <form id="add-album-form">
-                    <input type="text" id="albumTitleInput" placeholder="כותרת האלבום" required>
-                    <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
-                        <label for="albumDateInput" style="font-weight: 600; font-size: 0.95rem; color: inherit;">תאריך האירוע:</label>
-                        <input type="date" id="albumDateInput" required style="padding: 10px; border-radius: 6px; border: 1px solid #ccc; flex: 1; font-family: inherit;">
+                    <div class="admin-form-grid">
+                        <div class="admin-field">
+                            <label for="albumTitleInput" class="admin-field-label">כותרת האלבום</label>
+                            <input type="text" id="albumTitleInput" placeholder="לדוגמה: מעמד סיום הש״ס" required>
+                        </div>
+                        <div class="admin-field">
+                            <label for="albumDateInput" class="admin-field-label">תאריך האירוע</label>
+                            <input type="date" id="albumDateInput" required>
+                        </div>
                     </div>
 
                     <div class="file-upload-wrapper">
@@ -428,15 +444,18 @@
                 </div>
 
                 <!-- תצוגה מקדימה חישנית -->
-                <div style="background: white; border: 2px solid #ddd; border-radius: 8px; padding: 15px; margin-top: 20px;">
+                <div class="site-preview-box">
                     <h4 style="text-align: center; color: #1a4b84; margin-top: 0;">
                         <i class="fas fa-eye"></i> תצוגה מקדימה של האתר
                     </h4>
-                    <div id="site-preview-container" style="max-height: 500px; overflow-y: auto; padding: 10px; background: #fafafa; border-radius: 5px;">
+                    <div id="site-preview-container" style="max-height: 500px; overflow-y: auto; padding: 10px; background: #fafafa; border-radius: 8px;">
                         <!-- תמלא ע"י JavaScript -->
                     </div>
+                </div>
+            </div>
+
             <!-- [חדש] כלי עדכון מהיר למנועי חיפוש (IndexNow) -->
-            <div class="admin-card" style="margin-top: 20px; border-right: 4px solid #27ae60;">
+            <div class="admin-card" style="border-top: 4px solid #27ae60;">
                 <h3 style="color: #27ae60; display: flex; align-items: center; gap: 8px;">
                     <i class="fas fa-bolt"></i> עדכון מהיר במנועי חיפוש (IndexNow)
                 </h3>
@@ -452,9 +471,11 @@
             </div>
 
             <!-- כפתור שמירה כללי -->
-            <button id="save-all-site-settings" class="premium-btn" style="margin-top:20px; width: 100%;">
-                <i class="fas fa-save"></i> שמור שינויים
-            </button>
+            <div class="site-sticky-save-bar">
+                <button id="save-all-site-settings" class="premium-btn" style="width: 100%;">
+                    <i class="fas fa-save"></i> שמור שינויים
+                </button>
+            </div>
         </section>
         
         <!-- [חדש] סקשן משימות מנהל -->
@@ -654,11 +675,17 @@
                 </p>
                 <form id="sub-admin-user-form" onsubmit="return false;">
                     <input type="hidden" id="edit-sub-admin-original-name" value="">
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
-                        <input type="text" id="new-sub-admin-username" placeholder="שם משתמש" autocomplete="username" required>
-                        <div class="password-field-wrapper">
-                            <input type="password" id="new-sub-admin-password" placeholder="סיסמה (בעריכה: השאר ריק לשמירת הקיימת)" autocomplete="new-password">
-                            <i class="fas fa-eye toggle-password" data-target="new-sub-admin-password" title="הצג / הסתר סיסמה"></i>
+                    <div class="admin-form-grid">
+                        <div class="admin-field">
+                            <label for="new-sub-admin-username" class="admin-field-label">שם משתמש</label>
+                            <input type="text" id="new-sub-admin-username" placeholder="שם משתמש" autocomplete="username" required>
+                        </div>
+                        <div class="admin-field">
+                            <label for="new-sub-admin-password" class="admin-field-label">סיסמה</label>
+                            <div class="password-field-wrapper">
+                                <input type="password" id="new-sub-admin-password" placeholder="סיסמה (בעריכה: השאר ריק לשמירת הקיימת)" autocomplete="new-password">
+                                <i class="fas fa-eye toggle-password" data-target="new-sub-admin-password" title="הצג / הסתר סיסמה"></i>
+                            </div>
                         </div>
                     </div>
                     <div style="margin-bottom:16px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px;">
@@ -668,27 +695,27 @@
                         </label>
                     </div>
                     <div style="margin-bottom:16px;">
-                        <strong style="display:block; margin-bottom:8px;">הרשאות גישה:</strong>
-                        <div id="sub-admin-permissions-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="news"> ניהול ידיעות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="gallery"> ניהול גלריה</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="messages"> הודעות מהאתר</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="tasks"> משימות מנהלים</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="history"> היסטוריית פעולות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="analytics"> אנליטיקס וחיפוש</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-perm-cb" value="site"> הגדרות האתר</label>
+                        <strong style="display:block; margin-bottom:10px;">הרשאות גישה:</strong>
+                        <div id="sub-admin-permissions-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="news"> <span>ניהול ידיעות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="gallery"> <span>ניהול גלריה</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="messages"> <span>הודעות מהאתר</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="tasks"> <span>משימות מנהלים</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="history"> <span>היסטוריית פעולות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="analytics"> <span>אנליטיקס וחיפוש</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-perm-cb" value="site"> <span>הגדרות האתר</span></label>
                         </div>
                     </div>
-                    <div id="sub-admin-history-perms-box" style="display:none; margin-bottom:16px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
-                        <strong style="display:block; margin-bottom:8px;">איזה סוגי פעולות יראה בהיסטוריית הפעולות:</strong>
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="news" checked> פעולות ידיעות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="gallery" checked> פעולות גלריה</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="messages" checked> פעולות הודעות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="tasks" checked> פעולות משימות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="site" checked> שינויי הגדרות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="login"> כניסות והתחברויות</label>
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" class="sub-hist-cb" value="users"> ניהול משתמשים וסיסמאות</label>
+                    <div id="sub-admin-history-perms-box" style="display:none; margin-bottom:16px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+                        <strong style="display:block; margin-bottom:10px;">איזה סוגי פעולות יראה בהיסטוריית הפעולות:</strong>
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="news" checked> <span>פעולות ידיעות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="gallery" checked> <span>פעולות גלריה</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="messages" checked> <span>פעולות הודעות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="tasks" checked> <span>פעולות משימות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="site" checked> <span>שינויי הגדרות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="login"> <span>כניסות והתחברויות</span></label>
+                            <label class="perm-pill-checkbox"><input type="checkbox" class="sub-hist-cb" value="users"> <span>ניהול משתמשים וסיסמאות</span></label>
                         </div>
                     </div>
                     <div class="form-actions">
