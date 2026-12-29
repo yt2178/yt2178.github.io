@@ -664,7 +664,7 @@ async function fetchDeletedMessages() {
 
 const REPLY_FROM_EMAIL = 'beit.halevi.6@gmail.com';
 
-async function fetchMessagesFromSheet() {
+async function fetchMessagesBundle() {
     const errors = [];
 
     if (APPS_SCRIPT_URL) {
@@ -679,39 +679,105 @@ async function fetchMessagesFromSheet() {
             if (response.ok) {
                 const data = await response.json();
                 if (data.success && Array.isArray(data.rows)) {
-                    return data.rows;
+                    return {
+                        rows: data.rows,
+                        threads: (data.threads && typeof data.threads === 'object') ? data.threads : {},
+                        gmailSync: Boolean(data.gmailSync),
+                        gmailError: data.gmailError || ''
+                    };
                 }
                 errors.push(`שרת Apps Script החזיר שגיאה: ${data.error || 'תגובה לא תקינה מהשרת'}`);
             } else {
                 errors.push(`שרת Apps Script החזיר שגיאת HTTP ${response.status}`);
             }
         } catch (e) {
-            console.warn("Apps Script messages fetch error, trying fallback:", e);
+            console.warn("Apps Script messages fetch error:", e);
             errors.push(`חיבור ל-Apps Script נכשל: ${e.message}`);
         }
     } else {
         errors.push('לא הוגדרה כתובת APPS_SCRIPT_URL');
     }
 
-    if (MESSAGES_SHEET_URL && !MESSAGES_SHEET_URL.includes("נא_להזין")) {
-        try {
-            const response = await window.fetch(MESSAGES_SHEET_URL);
-            if (response.ok) {
-                const csvData = await response.text();
-                return parseCSV(csvData);
-            }
-            errors.push(`גיליון הגיבוי (CSV) החזיר שגיאת HTTP ${response.status}`);
-        } catch (e) {
-            errors.push(`טעינת גיליון הגיבוי נכשלה: ${e.message}`);
-        }
-    }
-
     throw new Error(errors.join(' | ') || 'לא ניתן לטעון את גיליון ההודעות');
 }
 
-function createMessageCardElement(timestamp, name, email, body, messageId) {
+async function fetchMessagesFromSheet() {
+    const bundle = await fetchMessagesBundle();
+    return bundle.rows;
+}
+
+function renderMessageThreadItems(threadItems) {
+    if (!Array.isArray(threadItems) || threadItems.length === 0) return null;
+
+    const threadWrap = document.createElement('div');
+    threadWrap.className = 'message-thread-container';
+
+    const header = document.createElement('div');
+    header.className = 'message-thread-header';
+    const headerIcon = document.createElement('i');
+    headerIcon.className = 'fas fa-comments';
+    header.appendChild(headerIcon);
+    header.appendChild(document.createTextNode(` תכתובת מייל (${threadItems.length})`));
+    threadWrap.appendChild(header);
+
+    threadItems.forEach((item) => {
+        const isOutgoing = item.direction === 'outgoing';
+        const itemDiv = document.createElement('div');
+        itemDiv.className = `message-thread-item ${isOutgoing ? 'outgoing' : 'incoming'}`;
+
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'thread-item-meta';
+
+        const badge = document.createElement('span');
+        badge.className = `thread-badge ${isOutgoing ? 'outgoing' : 'incoming'}`;
+        badge.textContent = isOutgoing ? 'נשלח מבית הלוי' : 'תגובה שהתקבלה מהפונה';
+
+        const dateSpan = document.createElement('span');
+        dateSpan.style.color = '#64748b';
+        dateSpan.textContent = item.date || '';
+
+        metaDiv.appendChild(badge);
+        metaDiv.appendChild(dateSpan);
+
+        const bodyDiv = document.createElement('div');
+        bodyDiv.className = 'thread-item-body';
+        if (item.htmlBody && typeof window !== 'undefined' && window.DOMPurify) {
+            bodyDiv.innerHTML = window.DOMPurify.sanitize(item.htmlBody, {
+                FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed']
+            });
+        } else {
+            bodyDiv.style.whiteSpace = 'pre-line';
+            bodyDiv.textContent = item.body || '';
+        }
+
+        itemDiv.appendChild(metaDiv);
+        itemDiv.appendChild(bodyDiv);
+
+        if (Array.isArray(item.attachments) && item.attachments.length > 0) {
+            const attWrap = document.createElement('div');
+            attWrap.className = 'thread-attachments';
+            item.attachments.forEach((attName) => {
+                const tag = document.createElement('span');
+                tag.className = 'thread-attachment-tag';
+                const clipIcon = document.createElement('i');
+                clipIcon.className = 'fas fa-paperclip';
+                tag.appendChild(clipIcon);
+                tag.appendChild(document.createTextNode(` ${attName}`));
+                attWrap.appendChild(tag);
+            });
+            itemDiv.appendChild(attWrap);
+        }
+
+        threadWrap.appendChild(itemDiv);
+    });
+
+    return threadWrap;
+}
+
+function createMessageCardElement(timestamp, name, email, body, messageId, threadItems = []) {
     const div = document.createElement('div');
     div.className = 'message-card';
+    div.dataset.contactEmail = (email || '').trim().toLowerCase();
 
     // ✅ Fix XSS: בנה DOM elements בטוח במקום innerHTML
     const headerDiv = document.createElement('div');
@@ -781,6 +847,11 @@ function createMessageCardElement(timestamp, name, email, body, messageId) {
 
     div.appendChild(headerDiv);
     div.appendChild(bodyDiv);
+
+    const threadEl = renderMessageThreadItems(threadItems);
+    if (threadEl) {
+        div.appendChild(threadEl);
+    }
 
     return div;
 }
@@ -867,18 +938,26 @@ async function loadAndRenderMessages() {
     try {
         setLoadingProgress(35, 'טוען הודעות שנמחקו ונתוני שרת...');
         const deletedPromise = fetchDeletedMessages().then(res => {
-            setLoadingProgress(65, 'מושך הודעות מ-Google Sheets...');
+            setLoadingProgress(65, 'מושך הודעות ותכתובות מייל...');
             return res;
         });
-        const rowsPromise = fetchMessagesFromSheet().then(res => {
+        const bundlePromise = fetchMessagesBundle().then(res => {
             setLoadingProgress(85, 'מעבד הודעות...');
             return res;
         });
 
-        const [deletedMessages, rows] = await Promise.all([deletedPromise, rowsPromise]);
+        const [deletedMessages, bundle] = await Promise.all([deletedPromise, bundlePromise]);
+        const rows = bundle.rows || [];
+        const threads = bundle.threads || {};
         setLoadingProgress(100, 'הושלם!');
 
         container.replaceChildren();
+        if (!bundle.gmailSync && bundle.gmailError) {
+            const notice = document.createElement('div');
+            notice.className = 'gmail-sync-notice';
+            notice.textContent = 'ℹ️ תגובות חוזרות מ-Gmail טרם סונכרנו (יש לפרוס את הגרסה החדשה של Code.gs ולאשר הרשאת קריאת מייל). תשובות שנשלחו מהאתר יוצגו מיידית.';
+            container.appendChild(notice);
+        }
         if (rows.length <= 1) {
             const emptyState = document.createElement('div');
             emptyState.className = 'empty-state';
@@ -904,7 +983,9 @@ async function loadAndRenderMessages() {
             if (deletedMessages.includes(messageId)) return;
             visibleCount++;
 
-            const messageCard = createMessageCardElement(timestamp, name, email, body, messageId);
+            const emailKey = (email || '').trim().toLowerCase();
+            const threadItems = Array.isArray(threads[emailKey]) ? threads[emailKey] : [];
+            const messageCard = createMessageCardElement(timestamp, name, email, body, messageId, threadItems);
             container.appendChild(messageCard);
         });
 
@@ -1356,6 +1437,7 @@ async function initAdmin() {
     document.getElementById('change-password-form')?.addEventListener('submit', handleChangeSubAdminPassword);
     document.getElementById('close-reply-modal')?.addEventListener('click', closeReplyModal);
     document.getElementById('reply-message-form')?.addEventListener('submit', handleSendReplySubmit);
+    initReplyRichEditorAndAttachments();
     document.getElementById('save-all-site-settings')?.addEventListener('click', saveAllSiteSettings);
     document.getElementById('ping-indexnow-btn')?.addEventListener('click', pingIndexNow);
 
@@ -1796,13 +1878,141 @@ async function handleChangeSubAdminPassword(e) {
 // ============================================================
 // שליחת תשובה להודעות ישירות מהאתר (דרך beit.halevi.6@gmail.com)
 // ============================================================
-function openReplyModal({ to, name, subject, body, rawBody }) {
+let replyAttachments = [];
+const MAX_REPLY_ATTACHMENTS = 5;
+const MAX_REPLY_TOTAL_BYTES = 8 * 1024 * 1024;
+
+function formatFileSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const result = String(reader.result || '');
+            const commaIdx = result.indexOf(',');
+            resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+        };
+        reader.onerror = () => reject(new Error(`שגיאה בקריאת הקובץ ${file.name}`));
+        reader.readAsDataURL(file);
+    });
+}
+
+function renderReplyAttachmentsList() {
+    const listEl = document.getElementById('reply-attachments-list');
+    if (!listEl) return;
+    listEl.replaceChildren();
+    replyAttachments.forEach((att, index) => {
+        const chip = document.createElement('span');
+        chip.className = 'reply-attachment-chip';
+
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-paperclip';
+        const label = document.createElement('span');
+        label.textContent = `${att.name} (${formatFileSize(att.size)})`;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'reply-attachment-remove';
+        removeBtn.title = 'הסר קובץ';
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', () => {
+            replyAttachments.splice(index, 1);
+            renderReplyAttachmentsList();
+        });
+
+        chip.appendChild(icon);
+        chip.appendChild(label);
+        chip.appendChild(removeBtn);
+        listEl.appendChild(chip);
+    });
+}
+
+function initReplyRichEditorAndAttachments() {
+    const toolbar = document.getElementById('reply-editor-toolbar');
+    const editor = document.getElementById('reply-body-editor');
+    if (toolbar && editor) {
+        toolbar.querySelectorAll('.reply-tool-btn[data-cmd]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                editor.focus();
+                document.execCommand(btn.dataset.cmd, false, null);
+            });
+        });
+
+        document.getElementById('reply-insert-link-btn')?.addEventListener('click', () => {
+            const url = prompt('הזן כתובת קישור (https://...):', 'https://');
+            if (!url || !/^https?:\/\//i.test(url.trim())) return;
+            editor.focus();
+            document.execCommand('createLink', false, url.trim());
+        });
+
+        document.getElementById('reply-text-color')?.addEventListener('input', (e) => {
+            editor.focus();
+            document.execCommand('foreColor', false, e.target.value);
+        });
+    }
+
+    const fileInput = document.getElementById('reply-attachments-input');
+    if (fileInput) {
+        fileInput.addEventListener('change', async () => {
+            const errEl = document.getElementById('reply-modal-error');
+            if (errEl) errEl.textContent = '';
+            const files = Array.from(fileInput.files || []);
+            for (const file of files) {
+                if (replyAttachments.length >= MAX_REPLY_ATTACHMENTS) {
+                    if (errEl) errEl.textContent = `ניתן לצרף עד ${MAX_REPLY_ATTACHMENTS} קבצים להודעה.`;
+                    break;
+                }
+                const currentTotal = replyAttachments.reduce((sum, a) => sum + a.size, 0);
+                if (currentTotal + file.size > MAX_REPLY_TOTAL_BYTES) {
+                    if (errEl) errEl.textContent = 'סך הקבצים המצורפים חורג ממגבלת 8MB.';
+                    break;
+                }
+                try {
+                    const base64 = await readFileAsBase64(file);
+                    replyAttachments.push({
+                        name: file.name,
+                        mimeType: file.type || 'application/octet-stream',
+                        size: file.size,
+                        base64
+                    });
+                } catch (err) {
+                    if (errEl) errEl.textContent = err.message;
+                }
+            }
+            fileInput.value = '';
+            renderReplyAttachmentsList();
+        });
+    }
+}
+
+function escapeHtmlBasic(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function openReplyModal({ to, name, subject, rawBody }) {
     const modal = document.getElementById('reply-message-modal');
     if (!modal) return;
     document.getElementById('reply-to-input').value = to;
     document.getElementById('reply-subject-input').value = subject;
-    document.getElementById('reply-body-input').value = body;
     document.getElementById('reply-modal-error').textContent = '';
+
+    replyAttachments = [];
+    renderReplyAttachmentsList();
+
+    const editor = document.getElementById('reply-body-editor');
+    if (editor) {
+        const safeName = escapeHtmlBasic(name || '');
+        const safeQuote = escapeHtmlBasic(rawBody || '').replace(/\n/g, '<br>');
+        editor.innerHTML = `<p>שלום ${safeName},</p><p><br></p><p>בהמשך להודעתך באתר:</p><blockquote>${safeQuote}</blockquote><p>בברכה,<br><strong>ישיבת בית הלוי</strong></p>`;
+    }
 
     const fallbackLink = document.getElementById('reply-gmail-fallback-link');
     if (fallbackLink) {
@@ -1827,12 +2037,19 @@ async function handleSendReplySubmit(e) {
 
     const to = (document.getElementById('reply-to-input')?.value || '').trim();
     const subject = (document.getElementById('reply-subject-input')?.value || '').trim();
-    const body = (document.getElementById('reply-body-input')?.value || '').trim();
+    const editor = document.getElementById('reply-body-editor');
+    const rawHtml = editor ? editor.innerHTML : '';
+    const cleanInnerHtml = (typeof window !== 'undefined' && window.DOMPurify)
+        ? window.DOMPurify.sanitize(rawHtml, { FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed'] })
+        : rawHtml;
+    const plainText = (editor ? (editor.innerText || editor.textContent || '') : '').trim();
 
-    if (!to || !body) {
+    if (!to || !plainText) {
         if (errEl) errEl.textContent = 'יש למלא כתובת נמען ותוכן לתשובה.';
         return;
     }
+
+    const htmlBody = `<div dir="rtl" style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.65; color: #1e293b; text-align: right;">${cleanInnerHtml}</div>`;
 
     if (submitBtn) submitBtn.disabled = true;
     showStatus(`שולח מייל מ-${REPLY_FROM_EMAIL}...`, 50);
@@ -1844,7 +2061,9 @@ async function handleSendReplySubmit(e) {
                 ...getAppsScriptAuth(),
                 to,
                 subject,
-                body
+                body: plainText,
+                htmlBody,
+                attachments: replyAttachments.map(({ name, mimeType, base64 }) => ({ name, mimeType, base64 }))
             })
         });
         const data = await res.json();
@@ -1855,6 +2074,7 @@ async function handleSendReplySubmit(e) {
         closeReplyModal();
         showStatus(`התשובה נשלחה בהצלחה מ-${REPLY_FROM_EMAIL}! ✅`, 100);
         setTimeout(hideStatus, 1800);
+        loadAndRenderMessages();
     } catch (err) {
         hideStatus();
         if (errEl) errEl.textContent = err.message || 'שגיאה בשליחת המייל';

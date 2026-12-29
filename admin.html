@@ -17,7 +17,7 @@
     <title>בית הלוי - פאנל ניהול</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="admin.css?v=13"> <!-- קובץ CSS ייעודי לניהול -->
+    <link rel="stylesheet" href="admin.css?v=14"> <!-- קובץ CSS ייעודי לניהול -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.css">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://accounts.google.com/gsi/client https://cdn.onesignal.com 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://maxcdn.bootstrapcdn.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://maxcdn.bootstrapcdn.com; img-src 'self' data: blob: https://*.githubusercontent.com https://*.googleusercontent.com https://*.googleapis.com https://*.google.com https://drive.google.com https://cdn.onesignal.com; connect-src 'self' https://api.github.com https://*.googleapis.com https://accounts.google.com https://*.googleusercontent.com https://onesignal.com https://*.onesignal.com https://cdn.jsdelivr.net https://docs.google.com https://script.google.com https://script.googleusercontent.com https://api.indexnow.org; frame-src https://accounts.google.com https://www.google.com;">
     <script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
@@ -763,24 +763,54 @@
 
         <!-- מודאל שליחת תשובה ישירה מהאתר (דרך beit.halevi.6@gmail.com) -->
         <div id="reply-message-modal" class="news-modal" style="display:none; align-items:center; justify-content:center; z-index:10050;">
-            <div class="admin-card" style="max-width:560px; width:94%; margin:0; position:relative;">
+            <div class="admin-card reply-modal-card" style="max-width:680px; width:95%; margin:0; position:relative; max-height:92vh; overflow-y:auto;">
                 <button type="button" id="close-reply-modal" class="premium-btn small secondary" style="position:absolute; top:14px; left:14px;">✕</button>
                 <h3 style="margin-top:0;"><i class="fas fa-reply"></i> שליחת תשובה מהאתר</h3>
                 <p style="font-size:0.85rem; color:#64748b; margin-top:-4px; margin-bottom:14px;">
-                    התשובה תישלח ישירות מכתובת <strong>beit.halevi.6@gmail.com</strong> ללא צורך בהתחברות בדפדפן.
+                    התשובה תישלח ישירות מכתובת <strong>beit.halevi.6@gmail.com</strong> כולל עיצוב וקבצים מצורפים, ללא צורך בהתחברות בדפדפן.
                 </p>
                 <form id="reply-message-form" onsubmit="return false;">
-                    <div style="margin-bottom:10px;">
-                        <label style="display:block; font-weight:600; font-size:0.88rem; margin-bottom:4px;">אל:</label>
-                        <input type="email" id="reply-to-input" readonly style="width:100%; background:#f1f5f9;">
-                    </div>
-                    <div style="margin-bottom:10px;">
-                        <label style="display:block; font-weight:600; font-size:0.88rem; margin-bottom:4px;">נושא:</label>
-                        <input type="text" id="reply-subject-input" required style="width:100%;">
+                    <div class="admin-form-grid" style="margin-bottom:10px;">
+                        <div class="admin-field">
+                            <label class="admin-field-label" for="reply-to-input">אל:</label>
+                            <input type="email" id="reply-to-input" readonly>
+                        </div>
+                        <div class="admin-field">
+                            <label class="admin-field-label" for="reply-subject-input">נושא:</label>
+                            <input type="text" id="reply-subject-input" required>
+                        </div>
                     </div>
                     <div style="margin-bottom:12px;">
-                        <label style="display:block; font-weight:600; font-size:0.88rem; margin-bottom:4px;">תוכן התשובה:</label>
-                        <textarea id="reply-body-input" rows="7" required style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit; resize:vertical;"></textarea>
+                        <label class="admin-field-label">תוכן התשובה (עורך מעוצב):</label>
+                        <div class="reply-editor-toolbar" id="reply-editor-toolbar" role="toolbar" aria-label="עיצוב טקסט">
+                            <button type="button" class="reply-tool-btn" data-cmd="bold" title="הדגשה (Bold)"><i class="fas fa-bold"></i></button>
+                            <button type="button" class="reply-tool-btn" data-cmd="italic" title="נטוי (Italic)"><i class="fas fa-italic"></i></button>
+                            <button type="button" class="reply-tool-btn" data-cmd="underline" title="קו תחתון (Underline)"><i class="fas fa-underline"></i></button>
+                            <span class="reply-tool-sep"></span>
+                            <button type="button" class="reply-tool-btn" data-cmd="justifyRight" title="יישור לימין"><i class="fas fa-align-right"></i></button>
+                            <button type="button" class="reply-tool-btn" data-cmd="justifyCenter" title="יישור למרכז"><i class="fas fa-align-center"></i></button>
+                            <button type="button" class="reply-tool-btn" data-cmd="justifyLeft" title="יישור לשמאל"><i class="fas fa-align-left"></i></button>
+                            <span class="reply-tool-sep"></span>
+                            <button type="button" class="reply-tool-btn" data-cmd="insertUnorderedList" title="רשימת תבליטים"><i class="fas fa-list-ul"></i></button>
+                            <button type="button" class="reply-tool-btn" data-cmd="insertOrderedList" title="רשימה ממוספרת"><i class="fas fa-list-ol"></i></button>
+                            <button type="button" class="reply-tool-btn" id="reply-insert-link-btn" title="הוסף קישור"><i class="fas fa-link"></i></button>
+                            <label class="reply-color-picker-label" title="צבע טקסט">
+                                <i class="fas fa-palette"></i>
+                                <input type="color" id="reply-text-color" value="#1e293b" aria-label="צבע טקסט">
+                            </label>
+                            <button type="button" class="reply-tool-btn" data-cmd="removeFormat" title="נקה עיצוב"><i class="fas fa-eraser"></i></button>
+                        </div>
+                        <div id="reply-body-editor" class="reply-rich-editor" contenteditable="true" dir="rtl" aria-label="תוכן התשובה"></div>
+                    </div>
+                    <div style="margin-bottom:14px;">
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <label for="reply-attachments-input" class="premium-btn small secondary" style="cursor:pointer; margin:0;">
+                                <i class="fas fa-paperclip"></i> צרף קבצים (עד 8MB סה"כ)
+                            </label>
+                            <input type="file" id="reply-attachments-input" multiple style="display:none;">
+                            <span id="reply-attachments-hint" style="font-size:0.82rem; color:#64748b;">ניתן לצרף תמונות, PDF ומסמכים (עד 5 קבצים)</span>
+                        </div>
+                        <div id="reply-attachments-list" class="reply-attachments-list"></div>
                     </div>
                     <p id="reply-modal-error" style="color:#e74c3c; font-weight:600; font-size:0.88rem; margin:6px 0;"></p>
                     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
@@ -804,7 +834,7 @@
     <script type="module" src="admin-gallery.js?v=9"></script>
     <script type="module" src="admin-tasks.js?v=9"></script>
     <script type="module" src="admin-analytics.js?v=9"></script>
-    <script type="module" src="admin.js?v=9"></script>
+    <script type="module" src="admin.js?v=10"></script>
 
     <!-- [חדש] תפריט תחתון קבוע למובייל -->
     <nav class="admin-bottom-nav" id="admin-bottom-nav" aria-label="ניווט תחתון" style="display:none;">

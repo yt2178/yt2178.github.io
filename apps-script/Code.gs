@@ -167,8 +167,158 @@ function uploadImage_(data) {
 }
 
 function getMessages_() {
-  const values = getMessagesSheet_().getDataRange().getDisplayValues();
-  return { success: true, rows: values };
+  const sheet = getMessagesSheet_();
+  const values = sheet.getDataRange().getDisplayValues();
+  const threadsByEmail = {};
+
+  // 1. Load outgoing replies saved in the private Replies sheet tab
+  try {
+    const repliesSheet = getRepliesSheet_(sheet.getParent());
+    const replyRows = repliesSheet.getDataRange().getDisplayValues();
+    for (var i = 1; i < replyRows.length; i++) {
+      var r = replyRows[i];
+      if (!r || r.length < 4) continue;
+      var emailKey = String(r[1] || '').trim().toLowerCase();
+      if (!emailKey) continue;
+      if (!threadsByEmail[emailKey]) threadsByEmail[emailKey] = [];
+      threadsByEmail[emailKey].push({
+        direction: 'outgoing',
+        date: String(r[0] || ''),
+        ts: parseSheetDateTs_(r[0]),
+        subject: String(r[2] || ''),
+        body: String(r[3] || ''),
+        htmlBody: String(r[4] || ''),
+        attachments: r[5] ? String(r[5]).split(' | ').filter(Boolean) : []
+      });
+    }
+  } catch (e) {
+    console.warn('Replies sheet load skipped: ' + (e.message || e));
+  }
+
+  // 2. Sync incoming & outgoing Gmail threads for contacts
+  var gmailSync = false;
+  var gmailError = '';
+  try {
+    var gmailThreads = fetchGmailThreadsByEmail_(values);
+    Object.keys(gmailThreads).forEach(function (emailKey) {
+      if (!threadsByEmail[emailKey]) threadsByEmail[emailKey] = [];
+      gmailThreads[emailKey].forEach(function (gMsg) {
+        var isDuplicate = threadsByEmail[emailKey].some(function (existing) {
+          return existing.direction === gMsg.direction &&
+            Math.abs((existing.ts || 0) - (gMsg.ts || 0)) < 120000 &&
+            String(existing.body || '').trim().slice(0, 60) === String(gMsg.body || '').trim().slice(0, 60);
+        });
+        if (!isDuplicate) {
+          threadsByEmail[emailKey].push(gMsg);
+        }
+      });
+    });
+    gmailSync = true;
+  } catch (err) {
+    gmailError = err.message || String(err);
+    console.warn('Gmail sync unavailable: ' + gmailError);
+  }
+
+  Object.keys(threadsByEmail).forEach(function (emailKey) {
+    threadsByEmail[emailKey].sort(function (a, b) {
+      return (a.ts || 0) - (b.ts || 0);
+    });
+  });
+
+  return {
+    success: true,
+    rows: values,
+    threads: threadsByEmail,
+    gmailSync: gmailSync,
+    gmailError: gmailError
+  };
+}
+
+function getRepliesSheet_(spreadsheet) {
+  var existing = spreadsheet.getSheetByName('תשובות שנשלחו');
+  if (existing) return existing;
+  var sheet = spreadsheet.insertSheet('תשובות שנשלחו');
+  sheet.appendRow(['תאריך ושעה', 'אל אימייל', 'נושא', 'תוכן טקסט', 'תוכן HTML', 'קבצים מצורפים']);
+  return sheet;
+}
+
+function parseSheetDateTs_(str) {
+  var m = String(str || '').match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
+}
+
+function extractEmailList_(headerValue) {
+  var matches = String(headerValue || '').toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g);
+  return matches || [];
+}
+
+function fetchGmailThreadsByEmail_(sheetValues) {
+  var contactSet = {};
+  var recentEmails = [];
+  for (var i = sheetValues.length - 1; i >= 1; i--) {
+    var em = String((sheetValues[i] && sheetValues[i][2]) || '').trim().toLowerCase();
+    if (em && isValidEmail_(em) && !contactSet[em]) {
+      contactSet[em] = true;
+      recentEmails.push(em);
+    }
+  }
+
+  var queryParts = ['subject:"ישיבת בית הלוי"'];
+  recentEmails.slice(0, 12).forEach(function (em) {
+    queryParts.push('from:' + em);
+    queryParts.push('to:' + em);
+  });
+  var threads = GmailApp.search(queryParts.join(' OR '), 0, 50);
+  var result = {};
+  var ourEmail = NOTIFICATION_EMAIL.toLowerCase();
+
+  threads.forEach(function (thread) {
+    var msgs = thread.getMessages();
+    msgs.forEach(function (msg) {
+      var fromList = extractEmailList_(msg.getFrom());
+      var toList = extractEmailList_(msg.getTo());
+      var subject = msg.getSubject() || '';
+      var isFromUs = fromList.indexOf(ourEmail) !== -1;
+
+      // Skip automated notification emails sent to ourselves
+      if (isFromUs && toList.length === 1 && toList[0] === ourEmail && subject.indexOf('הודעה חדשה מאתר') !== -1) {
+        return;
+      }
+
+      var direction = isFromUs ? 'outgoing' : 'incoming';
+      var matchedContacts = (isFromUs ? toList : fromList).filter(function (addr) {
+        return addr !== ourEmail && contactSet[addr];
+      });
+      if (matchedContacts.length === 0) return;
+
+      var msgDate = msg.getDate();
+      var formattedDate = Utilities.formatDate(msgDate, 'Asia/Jerusalem', 'dd/MM/yyyy HH:mm');
+      var attNames = [];
+      try {
+        attNames = msg.getAttachments({ includeInlineImages: false }).map(function (a) {
+          return a.getName();
+        });
+      } catch (attErr) {}
+
+      var entry = {
+        direction: direction,
+        date: formattedDate,
+        ts: msgDate.getTime(),
+        subject: subject,
+        body: cleanText_(msg.getPlainBody() || '', 8000),
+        htmlBody: cleanText_(msg.getBody() || '', 25000),
+        attachments: attNames
+      };
+
+      matchedContacts.forEach(function (addr) {
+        if (!result[addr]) result[addr] = [];
+        result[addr].push(entry);
+      });
+    });
+  });
+
+  return result;
 }
 
 function getMessagesSheet_() {
@@ -531,18 +681,57 @@ function replyToMessage_(data) {
   const to = cleanText_(data.to, 320);
   const subject = cleanText_(data.subject || 'תגובה לפנייתך באתר ישיבת בית הלוי', 300);
   const body = cleanText_(data.body, 15000);
+  const htmlBody = typeof data.htmlBody === 'string' ? data.htmlBody.slice(0, 60000) : '';
   if (!isValidEmail_(to)) throw new Error('כתובת האימייל של הנמען אינה תקינה');
   if (!body) throw new Error('נא להזין תוכן לתשובה');
 
-  MailApp.sendEmail({
+  const blobs = [];
+  const attNames = [];
+  let totalBytes = 0;
+  if (Array.isArray(data.attachments)) {
+    if (data.attachments.length > 5) throw new Error('ניתן לצרף עד 5 קבצים בלבד');
+    for (var i = 0; i < data.attachments.length; i++) {
+      var att = data.attachments[i];
+      if (!att || typeof att.base64 !== 'string' || !att.base64) continue;
+      var bytes = Utilities.base64Decode(att.base64);
+      totalBytes += bytes.length;
+      if (totalBytes > 8 * 1024 * 1024) throw new Error('סך הקבצים המצורפים חורג ממגבלת 8MB');
+      var fileName = cleanText_(att.name || ('attachment_' + (i + 1)), 200).replace(/[\\/:*?"<>|]/g, '_');
+      var mimeType = cleanText_(att.mimeType || 'application/octet-stream', 120);
+      blobs.push(Utilities.newBlob(bytes, mimeType, fileName));
+      attNames.push(fileName);
+    }
+  }
+
+  const mailOptions = {
     to: to,
     subject: subject,
     body: body,
     name: 'ישיבת בית הלוי',
     replyTo: NOTIFICATION_EMAIL
-  });
+  };
+  if (htmlBody) mailOptions.htmlBody = htmlBody;
+  if (blobs.length > 0) mailOptions.attachments = blobs;
 
-  return { success: true, sentFrom: NOTIFICATION_EMAIL, to: to };
+  MailApp.sendEmail(mailOptions);
+
+  try {
+    var msgSheet = getMessagesSheet_();
+    var repliesSheet = getRepliesSheet_(msgSheet.getParent());
+    var timestamp = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'dd/MM/yyyy HH:mm:ss');
+    repliesSheet.appendRow([
+      timestamp,
+      safeCell_(to.toLowerCase()),
+      safeCell_(subject),
+      safeCell_(body),
+      safeCell_(htmlBody),
+      safeCell_(attNames.join(' | '))
+    ]);
+  } catch (logErr) {
+    console.warn('Could not save reply to Replies sheet: ' + (logErr.message || logErr));
+  }
+
+  return { success: true, sentFrom: NOTIFICATION_EMAIL, to: to, attachments: attNames };
 }
 
 function isPathAllowedForSubAdmin_(path, permissions) {

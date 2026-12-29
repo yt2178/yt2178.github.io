@@ -28,7 +28,7 @@ export function getAppsScriptSecret() {
     return '';
 }
 export const APPS_SCRIPT_SECRET = getAppsScriptSecret();
-export const MESSAGES_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRpxzvw-KY5zHaayaA6eaDMJ4OG8DxvrPHfBpC7_yI0TBlnMyGZm378VJiv3vJOmdSqtjon7SaPWVno/pub?output=csv";
+export const MESSAGES_SHEET_URL = "";
 
 // Google API Config
 export const GOOGLE_CLIENT_ID = "1038052523883-b3r3k21kc6pvu3t3vken0f963q6cl0q1.apps.googleusercontent.com";
