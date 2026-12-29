@@ -106,10 +106,10 @@ export function renderAboutSection() {
     const infoGrid = document.getElementById('about-site-info');
     if (infoGrid && infoGrid.childElementCount === 0) {
         const infoItems = [
-            { icon: 'fas fa-globe', label: 'כתובת האתר הציבורי', value: 'https://yt2178.github.io/' },
-            { icon: 'fas fa-code-branch', label: 'גרסת מערכת נוכחית', value: CURRENT_RELEASE_VERSION },
-            { icon: 'fas fa-envelope', label: 'דוא"ל רשמי של הישיבה', value: 'beit.halevi.6@gmail.com' },
-            { icon: 'fas fa-shield-halved', label: 'אבטחה והרשאות', value: 'ניהול ראשי + מנהלי משנה עם הרשאות מותאמות אישית' }
+            { icon: 'fas fa-globe', label: 'כתובת האתר הציבורי', value: 'https://yt2178.github.io', isLtr: true },
+            { icon: 'fas fa-code-branch', label: 'גרסת מערכת נוכחית', value: CURRENT_RELEASE_VERSION, isLtr: true },
+            { icon: 'fas fa-envelope', label: 'דוא"ל רשמי של הישיבה', value: 'beit.halevi.6@gmail.com', isLtr: true },
+            { icon: 'fas fa-shield-alt', label: 'אבטחה והרשאות', value: 'ניהול ראשי + מנהלי משנה עם הרשאות מותאמות אישית' }
         ];
 
         infoItems.forEach((item) => {
@@ -128,6 +128,10 @@ export function renderAboutSection() {
             labelEl.textContent = item.label;
             const valueEl = document.createElement('div');
             valueEl.className = 'about-info-value';
+            if (item.isLtr) {
+                valueEl.dir = 'ltr';
+                valueEl.style.textAlign = 'right';
+            }
             valueEl.textContent = item.value;
 
             textWrap.appendChild(labelEl);
