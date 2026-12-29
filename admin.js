@@ -20,6 +20,7 @@ import { loadAndRenderGallery, initGalleryAdminEvents } from './admin-gallery.js
 import { loadAndRenderTasks } from './admin-tasks.js';
 import { loadSiteConfig, saveAllSiteSettings, pingIndexNow } from './admin-site-editor.js';
 import { loadOneSignalStats, loadSearchConsoleStats, loadBingStats, refreshAllAnalytics } from './admin-analytics.js';
+import { renderAboutSection, maybeShowWhatsNewModal, initWhatsNewModalEvents } from './admin-about.js';
 
 const GITHUB_TOKEN_KEY = 'admin_github_token';
 const GITHUB_USERNAME_KEY = 'admin_github_username';
@@ -206,6 +207,7 @@ const tasksSection = document.getElementById('tasks-section');
 const siteSection = document.getElementById('site-section');
 const analyticsSection = document.getElementById('analytics-section');
 const usersSection = document.getElementById('users-section');
+const aboutSection = document.getElementById('about-section');
 const loginForm = document.getElementById('login-form');
 const addNewsForm = document.getElementById('add-news-form');
 const loginMessage = document.getElementById('login-message');
@@ -274,7 +276,7 @@ function showAdminPanel() {
         dashboardSection.style.display = 'block';
 
         // הסתרת כל השאר
-        [newsSection, gallerySection, historySection, messagesSection, siteSection, tasksSection, analyticsSection, usersSection].forEach(s => {
+        [newsSection, gallerySection, historySection, messagesSection, siteSection, tasksSection, analyticsSection, usersSection, aboutSection].forEach(s => {
             if (s) s.style.display = 'none';
         });
 
@@ -293,12 +295,14 @@ function showAdminPanel() {
 
         if (isSubAdminMode() && getSubAdminSession()?.mustChangePassword) {
             openChangePasswordModal(true);
+        } else {
+            maybeShowWhatsNewModal();
         }
 
         // [חדש] עדכון תצוגת תפריט תחתון
         window.dispatchEvent(new Event('admin-login-success'));
     } else {
-        [dashboardSection, newsSection, gallerySection, historySection, messagesSection, siteSection, tasksSection, analyticsSection, usersSection].forEach(s => {
+        [dashboardSection, newsSection, gallerySection, historySection, messagesSection, siteSection, tasksSection, analyticsSection, usersSection, aboutSection].forEach(s => {
             if (s) s.style.display = 'none';
         });
         loginSection.style.display = 'block';
@@ -350,7 +354,7 @@ function navigateTo(sectionId) {
         return;
     }
 
-    const sections = [dashboardSection, newsSection, gallerySection, historySection, messagesSection, siteSection, tasksSection, analyticsSection, usersSection];
+    const sections = [dashboardSection, newsSection, gallerySection, historySection, messagesSection, siteSection, tasksSection, analyticsSection, usersSection, aboutSection];
     sections.forEach(s => { if (s) s.style.display = 'none'; });
     const target = document.getElementById(sectionId);
     if (target) target.style.display = 'block';
@@ -360,6 +364,7 @@ function navigateTo(sectionId) {
     if (sectionId === 'messages-section') loadAndRenderMessages();
     if (sectionId === 'tasks-section') loadAndRenderTasks();
     if (sectionId === 'users-section') loadAndRenderSubAdmins();
+    if (sectionId === 'about-section') renderAboutSection();
     if (sectionId === 'news-section') {
         setDefaultNewsDate();
         initDraftAutosave();
@@ -1418,6 +1423,8 @@ async function initAdmin() {
         await loadSiteConfig();
     });
     document.getElementById('nav-users-btn')?.addEventListener('click', () => navigateTo('users-section'));
+    document.getElementById('nav-about-btn')?.addEventListener('click', () => navigateTo('about-section'));
+    initWhatsNewModalEvents(() => navigateTo('about-section'));
     document.getElementById('sync-server-token-btn')?.addEventListener('click', async () => {
         if (!GITHUB_TOKEN || isSubAdminMode()) return;
         showStatus('מסנכרן הרשאת שרת למנהלי משנה...', 50);

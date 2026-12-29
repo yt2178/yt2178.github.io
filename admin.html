@@ -17,7 +17,7 @@
     <title>בית הלוי - פאנל ניהול</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="admin.css?v=14"> <!-- קובץ CSS ייעודי לניהול -->
+    <link rel="stylesheet" href="admin.css?v=15"> <!-- קובץ CSS ייעודי לניהול -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.css">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://accounts.google.com/gsi/client https://cdn.onesignal.com 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com https://maxcdn.bootstrapcdn.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://maxcdn.bootstrapcdn.com; img-src 'self' data: blob: https://*.githubusercontent.com https://*.googleusercontent.com https://*.googleapis.com https://*.google.com https://drive.google.com https://cdn.onesignal.com; connect-src 'self' https://api.github.com https://*.googleapis.com https://accounts.google.com https://*.googleusercontent.com https://onesignal.com https://*.onesignal.com https://cdn.jsdelivr.net https://docs.google.com https://script.google.com https://script.googleusercontent.com https://api.indexnow.org; frame-src https://accounts.google.com https://www.google.com;">
     <script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
@@ -177,6 +177,13 @@
                     <div class="card-content">
                         <h3>משתמשים והרשאות</h3>
                         <p>יצירת מנהלי משנה, סיסמאות והרשאות צפייה</p>
+                    </div>
+                </div>
+                <div id="nav-about-btn" class="dashboard-card">
+                    <div class="card-icon"><i class="fas fa-circle-info"></i></div>
+                    <div class="card-content">
+                        <h3>אודות האתר</h3>
+                        <p>מידע על האתר והיסטוריית השינויים והשדרוגים</p>
                     </div>
                 </div>
             </div>
@@ -730,6 +737,43 @@
             </div>
         </section>
 
+        <!-- מדור אודות האתר והיסטוריית גרסאות -->
+        <section id="about-section" style="display:none;">
+            <div class="section-header">
+                <button class="back-to-dashboard-btn premium-btn small"><i class="fas fa-arrow-right"></i> חזרה ללוח הבקרה</button>
+                <h2>אודות האתר והיסטוריית שינויים</h2>
+            </div>
+
+            <div class="admin-card">
+                <h3>על אתר ישיבת בית הלוי ומערכת הניהול</h3>
+                <p class="sub-admin-helper-text" style="margin-top:-6px;">
+                    מערכת זו מיועדת לניהול שוטף ופשוט של אתר ישיבת בית הלוי — פרסום חדשות ועדכונים, העלאת גלריות תמונות, מענה לפניות מהאתר, מעקב אחרי משימות והתראות למנויים.
+                </p>
+                <div id="about-site-info" class="about-info-grid"></div>
+            </div>
+
+            <div class="admin-card">
+                <h3>היסטוריית שינויים וגרסאות (מאז הקמת האתר)</h3>
+                <div id="about-changelog-list" class="changelog-timeline"></div>
+            </div>
+        </section>
+
+        <!-- הודעת מידע חד-פעמית על שדרוגים אחרונים -->
+        <div id="whats-new-modal" class="news-modal" style="display:none; align-items:center; justify-content:center; z-index:10060;">
+            <div class="admin-card whats-new-modal-card">
+                <button type="button" id="close-whats-new-modal" class="premium-btn small secondary whats-new-close-btn" aria-label="סגור חלון עדכונים">✕</button>
+                <div class="whats-new-header">
+                    <span class="whats-new-badge"><i class="fas fa-sparkles"></i> מה חדש באתר?</span>
+                    <h3>שדרוגים אחרונים במערכת הניהול</h3>
+                </div>
+                <div id="whats-new-list" class="whats-new-list"></div>
+                <div class="whats-new-actions">
+                    <button type="button" id="dismiss-whats-new-btn" class="premium-btn" style="flex:1;">הבנתי, סגור</button>
+                    <button type="button" id="whats-new-go-about-btn" class="premium-btn secondary">לכל היסטוריית השינויים</button>
+                </div>
+            </div>
+        </div>
+
         <!-- מודאל שינוי סיסמה למנהל משנה (כניסה ראשונה עם סיסמה זמנית / שינוי יזום) -->
         <div id="change-password-modal" class="news-modal" style="display:none; align-items:center; justify-content:center; z-index:10050;">
             <div class="admin-card" style="max-width:440px; width:92%; margin:0; position:relative;">
@@ -834,7 +878,7 @@
     <script type="module" src="admin-gallery.js?v=9"></script>
     <script type="module" src="admin-tasks.js?v=9"></script>
     <script type="module" src="admin-analytics.js?v=9"></script>
-    <script type="module" src="admin.js?v=10"></script>
+    <script type="module" src="admin.js?v=11"></script>
 
     <!-- [חדש] תפריט תחתון קבוע למובייל -->
     <nav class="admin-bottom-nav" id="admin-bottom-nav" aria-label="ניווט תחתון" style="display:none;">
