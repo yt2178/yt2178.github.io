@@ -20,7 +20,7 @@ import { loadAndRenderGallery, initGalleryAdminEvents } from './admin-gallery.js
 import { loadAndRenderTasks } from './admin-tasks.js';
 import { loadSiteConfig, saveAllSiteSettings, pingIndexNow } from './admin-site-editor.js';
 import { loadOneSignalStats, loadSearchConsoleStats, loadBingStats, refreshAllAnalytics } from './admin-analytics.js';
-import { renderAboutSection, maybeShowWhatsNewModal, initWhatsNewModalEvents } from './admin-about.js';
+import { renderAboutSection, maybeShowWhatsNewModal, initWhatsNewModalEvents } from './admin-about.js?v=2';
 
 const GITHUB_TOKEN_KEY = 'admin_github_token';
 const GITHUB_USERNAME_KEY = 'admin_github_username';
